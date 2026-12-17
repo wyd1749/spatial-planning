@@ -8,6 +8,8 @@ import { useLiveTick } from "@/lib/live"
 import { CIRCULATION_STATUSES, CIRC_ADVERT, MGMT_STAGES, WORKFLOW, normStage } from "@/lib/workflow"
 import { CardHead, PortalShell, StatusPill, effectiveStatus, type Role } from "@/components/portal"
 
+// The department logo, a lighter copy of the login logo, served from public/permit-watermark.png.
+const PERMIT_LOGO = "/permit-watermark.png"
 const fmt = (v?: string | null) => (v ? new Date(v).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—")
 const fmtTime = (v?: string | null) => (v ? new Date(v).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "")
 
@@ -253,6 +255,7 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
           const sheet = (
             <div className="permit-sheet">
               <div className="pp-box">
+                <img className="pp-wm" src={PERMIT_LOGO} alt="" aria-hidden="true" onError={e => { e.currentTarget.style.display = "none" }} />
                 <h1>PLANNING PERMIT</h1>
                 <h2>Spatial Planning Department</h2>
                 <table>
@@ -279,7 +282,9 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
             <>
               <style>{`
                 .permit-sheet { background: #fff; color: #000; font-family: Georgia, serif; padding: 20px; }
-                .permit-sheet .pp-box { border: 3px double #0f2a5c; padding: 28px; }
+                .permit-sheet .pp-box { position: relative; border: 3px double #0f2a5c; padding: 28px; }
+                .permit-sheet .pp-wm { position: absolute; top: 50%; left: 50%; width: 55%; max-height: 70%; object-fit: contain; transform: translate(-50%, -50%); opacity: .12; pointer-events: none; z-index: 0; }
+                .permit-sheet .pp-box > *:not(.pp-wm) { position: relative; z-index: 1; }
                 .permit-sheet h1 { text-align: center; margin: 0 0 4px; font-size: 26px; letter-spacing: 1px; }
                 .permit-sheet h2 { text-align: center; margin: 0 0 22px; font-size: 16px; font-weight: normal; }
                 .permit-sheet table { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
