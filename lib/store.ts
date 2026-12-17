@@ -86,21 +86,29 @@ export async function getApplication(idOrRef: string): Promise<AppRecord | null>
   return byRef.data ? toApp(byRef.data) : null
 }
 
-export async function createApplication(input: { applicant: string; type: string; stand: string; email?: string; phone?: string; officer: string; due?: string; description?: string }): Promise<AppRecord> {
+// The registration number is typed by staff (e.g. "REG-001") and becomes the last part of the reference:
+// SP/26/CHA/REG-001. It is stored upper-case so "reg-001" and "REG-001" count as the same number.
+export class InvalidNumberError extends Error { constructor() { super("Invalid registration number.") } }
+export class DuplicateReferenceError extends Error { constructor() { super("Registration number already used.") } }
+export function normaliseRegNumber(value: unknown): string {
+  if (typeof value !== "string") throw new InvalidNumberError()
+  const n = value.trim().toUpperCase()
+  if (!/^[A-Z0-9][A-Z0-9_-]{0,29}$/.test(n)) throw new InvalidNumberError()
+  return n
+}
+
+export async function createApplication(input: { number: string; applicant: string; type: string; stand: string; email?: string; phone?: string; officer: string; due?: string; description?: string }): Promise<AppRecord> {
+  const number = normaliseRegNumber(input.number) // throws InvalidNumberError before anything is saved
+  const due = parseDateInput(input.due) // throws InvalidDateError before anything is saved
   const prefix = `SP/${new Date().getFullYear().toString().slice(-2)}/${input.type.slice(0, 3).toUpperCase()}/`
   const received = new Date().toISOString().slice(0, 10)
-  const due = parseDateInput(input.due) // throws InvalidDateError before anything is saved
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const existing = await db().from("applications").select("reference").like("reference", `${prefix}%`)
-    if (existing.error) throw existing.error
-    const nums = (existing.data ?? []).map(x => Number(String(x.reference).split("/").pop())).filter(Number.isFinite)
-    const reference = prefix + String(Math.max(0, ...nums) + 1).padStart(3, "0")
-    const row = { id: newId("app"), reference, applicant: input.applicant.trim(), email: input.email || "", phone: input.phone || "", type: input.type, stand: input.stand.trim(), stage: "Application received", officer: input.officer, received, due, status: "In progress", description: input.description || "" }
-    const { error } = await db().from("applications").insert(row)
-    if (!error) return toApp({ ...row, decision: null })
-    if (error.code !== "23505") throw error // 23505 = duplicate reference (two people saved at once) -> retry
+  const row = { id: newId("app"), reference: prefix + number, applicant: input.applicant.trim(), email: input.email || "", phone: input.phone || "", type: input.type, stand: input.stand.trim(), stage: "Application received", officer: input.officer, received, due, status: "In progress", description: input.description || "" }
+  const { error } = await db().from("applications").insert(row)
+  if (error) {
+    if (error.code === "23505") throw new DuplicateReferenceError() // the reference column is UNIQUE, so the database decides
+    throw error
   }
-  throw new Error("Could not generate a unique application reference.")
+  return toApp({ ...row, decision: null })
 }
 
 const PATCHABLE = ["stage", "status", "officer", "decision", "due", "description"] as const

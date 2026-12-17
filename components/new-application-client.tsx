@@ -13,9 +13,11 @@ const FIELDS: [string, string, string, boolean][] = [
 const TYPES = ["Subdivision", "Special consent", "Change of use", "Consolidation", "New development", "Other"]
 const months = (t: string) => (t === "Subdivision" ? 4 : 3)
 const dueFor = (t: string) => { const d = new Date(); d.setMonth(d.getMonth() + months(t)); return d.toISOString().slice(0, 10) }
+// Same prefix the server builds: SP/<year>/<first 3 letters of the type>/ - staff type only the last part.
+const prefixFor = (t: string) => `SP/${new Date().getFullYear().toString().slice(-2)}/${t.slice(0, 3).toUpperCase()}/`
 
 export default function NewApplication({ role, name }: { role: string; name: string }) {
-  const [form, setForm] = useState<Record<string, string>>({ applicant: "", email: "", phone: "", type: "Subdivision", stand: "", due: dueFor("Subdivision"), description: "" })
+  const [form, setForm] = useState<Record<string, string>>({ number: "", applicant: "", email: "", phone: "", type: "Subdivision", stand: "", due: dueFor("Subdivision"), description: "" })
   const [msg, setMsg] = useState("")
   const [busy, setBusy] = useState(false)
   const [dueTouched, setDueTouched] = useState(false)
@@ -39,6 +41,14 @@ export default function NewApplication({ role, name }: { role: string; name: str
       <form className="pt-card" onSubmit={submit} style={{ maxWidth: 900 }}>
         <CardHead icon={FilePlus2} title="Application details" sub="Fields marked with * are required" />
         <div className="pt-form two">
+          <label className="pt-field full">Registration number *
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{prefixFor(form.type)}</span>
+              <input className="pt-in" required maxLength={30} placeholder="REG-001" value={form.number}
+                onChange={e => set("number", e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))} />
+            </div>
+            <small style={{ opacity: 0.7 }}>Type the registration number yourself. Full reference: {prefixFor(form.type)}{form.number || "REG-001"}</small>
+          </label>
           {FIELDS.map(([k, label, type, req]) => (
             <label key={k} className={`pt-field ${k === "stand" ? "full" : ""}`}>{label}{req && " *"}
               <input className="pt-in" required={req} type={type} value={form[k]} onChange={e => set(k, e.target.value)} />
