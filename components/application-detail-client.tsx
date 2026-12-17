@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import Link from "next/link"
 import QRCode from "qrcode"
 import { ArrowLeft, Ban, Check, CircleAlert, ClipboardList, Eye, GitBranch, MessageSquareText, NotebookPen, Plus, Printer, RotateCcw, Save, Trash2, Users } from "lucide-react"
@@ -273,6 +274,9 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
                 <div className="pp-row">
                   <div className="pp-sig">Administrator<br />Signature and date</div>
                   <div className="pp-sig">Director<br />Signature and date</div>
+                </div>
+                <div className="pp-row2">
+                  <div className="pp-stamp">Official department stamp</div>
                   {qr && <div className="pp-qr"><img src={qr} alt="Permit QR code" width={110} height={110} /><div>Scan to verify this permit</div></div>}
                 </div>
               </div>
@@ -290,21 +294,25 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
                 .permit-sheet table { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
                 .permit-sheet td { padding: 8px 6px; border-bottom: 1px solid #bbb; font-size: 14px; vertical-align: top; }
                 .permit-sheet td:first-child { width: 34%; font-weight: bold; }
-                .permit-sheet .pp-row { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 40px; gap: 24px; }
+                .permit-sheet .pp-row { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 12px; gap: 24px; }
                 .permit-sheet .pp-sig { flex: 1; border-top: 1px solid #000; padding-top: 6px; margin-top: 56px; font-size: 12px; text-align: center; line-height: 1.5; }
+                .permit-sheet .pp-row2 { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 28px; gap: 24px; }
+                .permit-sheet .pp-stamp { width: 200px; height: 120px; border: 2px dashed #0f2a5c; border-radius: 8px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font-size: 12px; color: #44598a; }
                 .permit-sheet .pp-qr { text-align: center; font-size: 11px; }
                 #permit-print { display: none; }
                 .permit-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(15,42,92,.55); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 24px 12px; }
                 .permit-modal { width: 100%; max-width: 760px; }
                 .permit-bar { display: flex; gap: 10px; justify-content: flex-end; margin-bottom: 12px; }
                 @media print {
-                  body * { visibility: hidden !important; }
-                  #permit-print, #permit-print * { visibility: visible !important; }
-                  #permit-print { display: block; position: absolute; left: 0; top: 0; width: 100%; }
+                  html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; }
+                  body > *:not(#permit-print) { display: none !important; }
+                  #permit-print { display: block !important; }
+                  #permit-print .permit-sheet { padding: 0; }
+                  #permit-print .pp-box { break-inside: avoid; page-break-inside: avoid; }
                   @page { size: A4; margin: 12mm; }
                 }
               `}</style>
-              <div id="permit-print" aria-hidden="true">{sheet}</div>
+              {typeof document !== "undefined" && createPortal(<div id="permit-print" aria-hidden="true">{sheet}</div>, document.body)}
               {preview && (
                 <div className="permit-overlay" role="dialog" aria-label="Permit preview" onClick={() => setPreview(false)}>
                   <div className="permit-modal" onClick={e => e.stopPropagation()}>
