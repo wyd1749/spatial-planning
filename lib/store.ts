@@ -86,15 +86,15 @@ export async function getApplication(idOrRef: string): Promise<AppRecord | null>
   return byRef.data ? toApp(byRef.data) : null
 }
 
-// The registration number is typed by staff (e.g. "REG-001") and becomes the last part of the reference:
-// SP/26/CHA/REG-001. It is stored upper-case so "reg-001" and "REG-001" count as the same number.
+// Staff type only the digits (e.g. "120"). The system adds "REG-" itself, so the last part of the
+// reference is REG-120 and the full reference is SP/26/CHA/REG-120.
 export class InvalidNumberError extends Error { constructor() { super("Invalid registration number.") } }
 export class DuplicateReferenceError extends Error { constructor() { super("Registration number already used.") } }
 export function normaliseRegNumber(value: unknown): string {
   if (typeof value !== "string") throw new InvalidNumberError()
-  const n = value.trim().toUpperCase()
-  if (!/^[A-Z0-9][A-Z0-9_-]{0,29}$/.test(n)) throw new InvalidNumberError()
-  return n
+  const digits = value.trim().replace(/^REG-?/i, "") // be forgiving if someone types REG-120 anyway
+  if (!/^\d{1,10}$/.test(digits)) throw new InvalidNumberError()
+  return `REG-${digits}`
 }
 
 export async function createApplication(input: { number: string; applicant: string; type: string; stand: string; email?: string; phone?: string; officer: string; due?: string; description?: string }): Promise<AppRecord> {

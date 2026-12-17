@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ application: app }, { status: 201 })
   } catch (e) {
     if (e instanceof InvalidDateError) return NextResponse.json({ error: "Invalid due date." }, { status: 400 })
-    if (e instanceof InvalidNumberError) return NextResponse.json({ error: "Enter a registration number using letters, numbers, hyphens or underscores (max 30), e.g. REG-001." }, { status: 400 })
+    if (e instanceof InvalidNumberError) return NextResponse.json({ error: "Enter the registration number using digits only (up to 10), e.g. 120." }, { status: 400 })
     if (e instanceof DuplicateReferenceError) return NextResponse.json({ error: "This registration number is already used. Enter a different one." }, { status: 409 })
     return NextResponse.json({ error: "Failed to save application." }, { status: 500 })
   }
