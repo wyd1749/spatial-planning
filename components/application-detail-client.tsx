@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, Ban, Check, CircleAlert, ClipboardList, GitBranch, MessageSquareText, NotebookPen, Plus, RotateCcw, Save, Trash2, Users } from "lucide-react"
+import QRCode from "qrcode"
+import { ArrowLeft, Ban, Check, CircleAlert, ClipboardList, Eye, GitBranch, MessageSquareText, NotebookPen, Plus, Printer, RotateCcw, Save, Trash2, Users } from "lucide-react"
 import { useLiveTick } from "@/lib/live"
 import { CIRCULATION_STATUSES, CIRC_ADVERT, MGMT_STAGES, WORKFLOW, normStage } from "@/lib/workflow"
 import { CardHead, PortalShell, StatusPill, effectiveStatus, type Role } from "@/components/portal"
@@ -22,6 +23,8 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
   const [newBody, setNewBody] = useState("")
   const [newKind, setNewKind] = useState("Internal")
   const [busy, setBusy] = useState(false)
+  const [qr, setQr] = useState("")
+  const [preview, setPreview] = useState(false)
   const editingOfficer = useRef(false)
   const tick = useLiveTick()
 
@@ -30,6 +33,10 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
     fetch(`/api/applications/${id}/workflow`).then(r => r.ok ? r.json() : null).then(d => { if (d) setWf(d) }).catch(() => {})
   }
   useEffect(() => { load() }, [id, tick])
+  useEffect(() => {
+    if (app?.status !== "Approved") return
+    QRCode.toDataURL(`${window.location.origin}/verify/${app.id}`, { margin: 1, width: 220 }).then(setQr).catch(() => setQr(""))
+  }, [app?.status, app?.id])
 
   async function patch(data: any) {
     const r = await fetch(`/api/applications/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
@@ -114,6 +121,7 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
           {app.status === "Rejected" && <div className="pt-blocker" style={{ background: "#fde3e4", color: "#b02a1e" }}><CircleAlert size={18} /><span>{app.decision || "Rejected"}. This application is closed.</span></div>}
           {cancelled && <div className="pt-blocker" style={{ background: "#eef1f6", color: "#44598a" }}><Ban size={18} /><span>{app.decision || "Cancelled"}. This application is closed{isManager ? "; you can reopen it below." : "; Management can reopen it."}</span></div>}
           {app.status === "Approved" && <div className="pt-note info"><Check size={17} /><span>Permit approved and issued{wf?.flags.permitIssuedAt ? ` on ${fmt(wf.flags.permitIssuedAt)}` : ""}.</span></div>}
+          {app.status === "Approved" && <div className="pt-todo"><button className="pt-btn" onClick={() => setPreview(true)}><Eye size={17} />Preview permit</button><button className="pt-btn pri" onClick={() => window.print()}><Printer size={17} />Print permit</button></div>}
 
           {wf && !cancelled && stage === "Acknowledgement" && (
             <div className="pt-todo">
@@ -240,6 +248,72 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
             {(app.consultationResponses || []).length === 0 && <div><small>No consultation responses recorded.</small></div>}
           </div>
         </section>
+
+        {app.status === "Approved" && (() => {
+          const sheet = (
+            <div className="permit-sheet">
+              <div className="pp-box">
+                <h1>PLANNING PERMIT</h1>
+                <h2>Spatial Planning Department</h2>
+                <table>
+                  <tbody>
+                    <tr><td>Permit number</td><td>{app.reference}</td></tr>
+                    <tr><td>Date issued</td><td>{fmt(wf?.flags?.permitIssuedAt)}</td></tr>
+                    <tr><td>Applicant</td><td>{app.applicant}</td></tr>
+                    <tr><td>Type of application</td><td>{app.type}</td></tr>
+                    <tr><td>Property / stand</td><td>{app.stand}</td></tr>
+                    <tr><td>Received</td><td>{app.received}</td></tr>
+                    <tr><td>Planning officer</td><td>{app.officer}</td></tr>
+                    <tr><td>Decision / conditions</td><td>{app.decision || "Approved"}</td></tr>
+                  </tbody>
+                </table>
+                <div className="pp-row">
+                  <div className="pp-sig">Administrator<br />Signature and date</div>
+                  <div className="pp-sig">Director<br />Signature and date</div>
+                  {qr && <div className="pp-qr"><img src={qr} alt="Permit QR code" width={110} height={110} /><div>Scan to verify this permit</div></div>}
+                </div>
+              </div>
+            </div>
+          )
+          return (
+            <>
+              <style>{`
+                .permit-sheet { background: #fff; color: #000; font-family: Georgia, serif; padding: 20px; }
+                .permit-sheet .pp-box { border: 3px double #0f2a5c; padding: 28px; }
+                .permit-sheet h1 { text-align: center; margin: 0 0 4px; font-size: 26px; letter-spacing: 1px; }
+                .permit-sheet h2 { text-align: center; margin: 0 0 22px; font-size: 16px; font-weight: normal; }
+                .permit-sheet table { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
+                .permit-sheet td { padding: 8px 6px; border-bottom: 1px solid #bbb; font-size: 14px; vertical-align: top; }
+                .permit-sheet td:first-child { width: 34%; font-weight: bold; }
+                .permit-sheet .pp-row { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 40px; gap: 24px; }
+                .permit-sheet .pp-sig { flex: 1; border-top: 1px solid #000; padding-top: 6px; margin-top: 56px; font-size: 12px; text-align: center; line-height: 1.5; }
+                .permit-sheet .pp-qr { text-align: center; font-size: 11px; }
+                #permit-print { display: none; }
+                .permit-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(15,42,92,.55); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 24px 12px; }
+                .permit-modal { width: 100%; max-width: 760px; }
+                .permit-bar { display: flex; gap: 10px; justify-content: flex-end; margin-bottom: 12px; }
+                @media print {
+                  body * { visibility: hidden !important; }
+                  #permit-print, #permit-print * { visibility: visible !important; }
+                  #permit-print { display: block; position: absolute; left: 0; top: 0; width: 100%; }
+                  @page { size: A4; margin: 12mm; }
+                }
+              `}</style>
+              <div id="permit-print" aria-hidden="true">{sheet}</div>
+              {preview && (
+                <div className="permit-overlay" role="dialog" aria-label="Permit preview" onClick={() => setPreview(false)}>
+                  <div className="permit-modal" onClick={e => e.stopPropagation()}>
+                    <div className="permit-bar">
+                      <button className="pt-btn pri" onClick={() => window.print()}><Printer size={17} />Print permit</button>
+                      <button className="pt-btn" onClick={() => setPreview(false)}>Close</button>
+                    </div>
+                    {sheet}
+                  </div>
+                </div>
+              )}
+            </>
+          )
+        })()}
       </div>
     </PortalShell>
   )
