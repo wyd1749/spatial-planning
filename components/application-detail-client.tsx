@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowLeft, Ban, Check, CircleAlert, ClipboardList, GitBranch, MessageSquareText, NotebookPen, Plus, RotateCcw, Save, Trash2, Users } from "lucide-react"
 import { useLiveTick } from "@/lib/live"
-import { CIRCULATION_STATUSES, MGMT_STAGES, WORKFLOW, normStage } from "@/lib/workflow"
+import { CIRCULATION_STATUSES, CIRC_ADVERT, MGMT_STAGES, WORKFLOW, normStage } from "@/lib/workflow"
 import { CardHead, PortalShell, StatusPill, effectiveStatus, type Role } from "@/components/portal"
 
 const fmt = (v?: string | null) => (v ? new Date(v).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—")
@@ -166,9 +166,9 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
           </section>
         )}
 
-        {wf && (stage === "Circulation" || wf.circulation.length > 0) && (
+        {wf && (stage === CIRC_ADVERT || wf.circulation.length > 0) && (
           <section className="pt-card">
-            <CardHead icon={Users} title="Circulation" count={`${wf.circulation.filter((x: any) => x.status !== "Pending").length}/${wf.circulation.length} replied`} sub="Internal and external bodies this application is circulated to" />
+            <CardHead icon={Users} title="Circulation" count={`${wf.circulation.filter((x: any) => x.status !== "Pending").length}/${wf.circulation.length} replied`} sub={stage === CIRC_ADVERT ? "Collect replies while the 1-month advertising period runs" : "Internal and external bodies this application is circulated to"} />
             <div className="pt-tw">
               <table className="pt-table pt-circ" style={{ minWidth: 640 }}>
                 <thead><tr><th>Body</th><th>Type</th><th>Reply</th><th>Note</th>{can.circulation && <th />}</tr></thead>

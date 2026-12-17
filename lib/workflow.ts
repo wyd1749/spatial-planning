@@ -2,12 +2,14 @@
 export type Owner = "Planning officer" | "Management"
 export type StageDef = { label: string; owner: Owner; hint: string; color: string }
 
+/** Circulation and Advertising run in parallel as ONE stage. Both start together and both must finish (1 month) before the next stage. */
+export const CIRC_ADVERT = "Circulation & Advertising"
+
 export const WORKFLOW: StageDef[] = [
   { label: "Application received", owner: "Planning officer", hint: "Application registered by the planning officer.", color: "#1d6fe0" },
   { label: "Requirements check", owner: "Planning officer", hint: "Check the application against the requirements (LPA).", color: "#3cb55e" },
   { label: "Acknowledgement", owner: "Planning officer", hint: "Acknowledge the applicant within 2 weeks and report to the Director.", color: "#14b8a6" },
-  { label: "Circulation", owner: "Planning officer", hint: "Circulate to internal and external bodies and record each reply.", color: "#f59a3d" },
-  { label: "Advertising", owner: "Planning officer", hint: "Advertise for 1 month.", color: "#e0a800" },
+  { label: CIRC_ADVERT, owner: "Planning officer", hint: "Circulate to internal and external bodies and advertise, side by side, within 1 month.", color: "#f59a3d" },
   { label: "Management review", owner: "Management", hint: "Management reviews the planning officer's report.", color: "#4a5fd8" },
   { label: "Committee", owner: "Management", hint: "Report to the Public Works and Townlands committee.", color: "#7a45c9" },
   { label: "Council resolution", owner: "Management", hint: "Full Council resolution.", color: "#9db4d8" },
@@ -15,7 +17,7 @@ export const WORKFLOW: StageDef[] = [
 ]
 
 // Stage names used before the workflow update
-export const STAGE_ALIASES: Record<string, string> = { Consultation: "Circulation", "Decision issued": "Permit issuance", "Council decision": "Council resolution" }
+export const STAGE_ALIASES: Record<string, string> = { Consultation: CIRC_ADVERT, Circulation: CIRC_ADVERT, Advertising: CIRC_ADVERT, "Decision issued": "Permit issuance", "Council decision": "Council resolution" }
 export const normStage = (s: string) => STAGE_ALIASES[s] ?? s
 
 export const MGMT_STAGES = ["Management review", "Committee", "Council resolution", "Permit issuance"]

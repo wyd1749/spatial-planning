@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto"
 import { currentUser } from "@/lib/auth"
 import { db } from "@/lib/supabase"
 import { addNote, canAccess, getApplication, logActivity } from "@/lib/store"
-import { CIRCULATION_STATUSES, FINAL_STATUSES, MGMT_STAGES, WORKFLOW, defaultCirculation, normStage } from "@/lib/workflow"
+import { CIRCULATION_STATUSES, CIRC_ADVERT, FINAL_STATUSES, MGMT_STAGES, WORKFLOW, defaultCirculation, normStage } from "@/lib/workflow"
 
 export const dynamic = "force-dynamic"
 
@@ -37,6 +37,7 @@ function evaluate(user: User, c: Ctx) {
   const actor = mgmtStage ? mgmt : staff
   const pending = c.circ.filter(x => x.status === "Pending").length
   const next = idx >= 0 && idx < ORDER.length - 1 ? ORDER[idx + 1] : null
+  const advRunning = !!c.ex.advertised_until && c.ex.advertised_until > today()
 
   let blocker = ""
   if (closed) blocker = c.app.status === "Cancelled" ? "This application is cancelled. Reopen it first." : "This application is closed."
@@ -46,9 +47,13 @@ function evaluate(user: User, c: Ctx) {
   else if (!next) blocker = "This is the final stage."
   else if (stage === "Acknowledgement" && !c.ex.acknowledged_at) blocker = "Send the acknowledgement to the applicant first."
   else if (stage === "Acknowledgement" && !c.ex.director_report_at) blocker = "Submit the report to the Director first."
-  else if (stage === "Circulation" && c.circ.length === 0) blocker = "Add at least one body to circulate to."
-  else if (stage === "Circulation" && pending > 0) blocker = `${pending} circulation ${pending === 1 ? "reply is" : "replies are"} still pending.`
-  else if (stage === "Advertising" && c.ex.advertised_until && c.ex.advertised_until > today()) blocker = `Advertising runs until ${c.ex.advertised_until}.`
+  else if (stage === CIRC_ADVERT && (c.circ.length === 0 || pending > 0 || advRunning)) {
+    // Both halves of this stage must be finished: every body replied AND the 1-month advertising period over.
+    blocker = [
+      c.circ.length === 0 ? "Add at least one body to circulate to." : pending > 0 ? `${pending} circulation ${pending === 1 ? "reply is" : "replies are"} still pending.` : "",
+      advRunning ? `Advertising runs until ${c.ex.advertised_until}.` : "",
+    ].filter(Boolean).join(" ")
+  }
 
   const open = !closed
   return {
@@ -62,7 +67,7 @@ function evaluate(user: User, c: Ctx) {
       approvePermit: open && mgmt && stage === "Permit issuance" && !!c.ex.permit_prepared_at,
       acknowledge: open && staff && stage === "Acknowledgement" && !c.ex.acknowledged_at,
       directorReport: open && staff && stage === "Acknowledgement" && !c.ex.director_report_at,
-      circulation: open && staff && stage === "Circulation",
+      circulation: open && staff && stage === CIRC_ADVERT,
     },
   }
 }
@@ -119,10 +124,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         if (!e.canAdvance || !e.next) return fail(e.blocker || "Can’t move this application.", 409)
         const to = e.next
         const patch: Record<string, unknown> = { status: to === "Management review" ? "Review" : "In progress" }
-        if (to === "Advertising") { const t = today(); patch.advertised_from = t; patch.advertised_until = plusMonth(t) }
-        if (to === "Circulation" && c.circ.length === 0) {
-          const rows = defaultCirculation(c.app.type).map(x => ({ id: `circ-${randomUUID()}`, application_id: c.app.id, body: x.body, kind: x.kind }))
-          if (rows.length) { const r = await db().from("application_circulation").insert(rows); if (r.error) throw r.error }
+        if (to === CIRC_ADVERT) { // circulation and the 1-month advertising period start together
+          const t = today(); patch.advertised_from = t; patch.advertised_until = plusMonth(t)
+          if (c.circ.length === 0) {
+            const rows = defaultCirculation(c.app.type).map(x => ({ id: `circ-${randomUUID()}`, application_id: c.app.id, body: x.body, kind: x.kind }))
+            if (rows.length) { const r = await db().from("application_circulation").insert(rows); if (r.error) throw r.error }
+          }
         }
         await moveTo(user, c, to, patch, `moved application to ${to}`)
         break
@@ -134,14 +141,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         if (!e.can.directorReport) return fail("Not available right now.", 409)
         await patchApp(c, { director_report_at: new Date().toISOString() }); await logActivity(user.name, "submitted the Director report for", ref); break
       case "circulation_update": {
-        if (!e.can.circulation) return fail("Circulation can only be edited during the Circulation stage.", 409)
+        if (!e.can.circulation) return fail("Circulation can only be edited during the Circulation & Advertising stage.", 409)
         if (!CIRCULATION_STATUSES.includes(body.status)) return fail("Invalid status.")
         const r = await db().from("application_circulation").update({ status: body.status, note: String(body.note ?? ""), updated_by: user.name, updated_at: new Date().toISOString() }).eq("id", body.id).eq("application_id", c.app.id)
         if (r.error) throw r.error
         await logActivity(user.name, `recorded a circulation reply on`, ref); break
       }
       case "circulation_add": {
-        if (!e.can.circulation) return fail("Circulation can only be edited during the Circulation stage.", 409)
+        if (!e.can.circulation) return fail("Circulation can only be edited during the Circulation & Advertising stage.", 409)
         const name = String(body.body ?? "").trim()
         if (!name) return fail("Enter the name of the body.")
         const r = await db().from("application_circulation").insert({ id: `circ-${randomUUID()}`, application_id: c.app.id, body: name, kind: body.kind === "External" ? "External" : "Internal" })
@@ -149,7 +156,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         break
       }
       case "circulation_remove": {
-        if (!e.can.circulation) return fail("Circulation can only be edited during the Circulation stage.", 409)
+        if (!e.can.circulation) return fail("Circulation can only be edited during the Circulation & Advertising stage.", 409)
         const r = await db().from("application_circulation").delete().eq("id", body.id).eq("application_id", c.app.id)
         if (r.error) throw r.error
         break
