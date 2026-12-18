@@ -159,8 +159,13 @@ export async function listConsultations(forUser?: { role: string; name: string }
     .map((c: any) => ({ id: c.id, stakeholder: c.stakeholder, response: c.response, createdAt: c.created_at, reference: c.applications?.reference, applicant: c.applications?.applicant }))
 }
 
-export async function listActivities(limit = 500): Promise<Activity[]> {
-  const { data, error } = await db().from("activities").select("id,user_name,action,application,created_at").order("created_at", { ascending: false }).limit(limit)
+// Management sees everyone's activity. Everyone else only gets the entries they performed themselves.
+// This is enforced here (server side), so calling /api/activity directly can't get around it.
+// Entries store the person's name, so the match is on name.
+export async function listActivities(limit = 500, forUser?: { role: string; name: string }): Promise<Activity[]> {
+  let query = db().from("activities").select("id,user_name,action,application,created_at").order("created_at", { ascending: false }).limit(limit)
+  if (forUser && forUser.role !== "Management") query = query.eq("user_name", forUser.name)
+  const { data, error } = await query
   if (error) throw error
   return (data ?? []).map((a: any) => ({ id: a.id, user: a.user_name, action: a.action, application: a.application ?? undefined, createdAt: a.created_at }))
 }
