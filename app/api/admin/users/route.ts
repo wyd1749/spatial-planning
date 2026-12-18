@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { createUser, currentUser, deleteUser, EmailExistsError, findUserByEmail, findUserById, hashPassword, readUsers, renameUser, updateUser, type UserRole } from "@/lib/auth"
 import { completeFor, findApprovedFor, isLastManagement, latestPerTarget } from "@/lib/deletion-requests"
+import { clearTwoFactor } from "@/lib/twofa"
 import { logActivity } from "@/lib/store"
 
 const roles: UserRole[] = ["Senior officer", "Management", "Planning officer"]
@@ -38,7 +39,18 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const actor = await currentUser(); if (!actor || actor.role !== "Senior officer") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   try {
-    const { id, role, status, password, name } = await req.json()
+    const { id, role, status, password, name, resetTwoFactor } = await req.json()
+    if (resetTwoFactor !== undefined) {
+      // For someone who lost their phone AND their recovery codes. They must set it up again afterwards.
+      if (resetTwoFactor !== true) return NextResponse.json({ error: "Invalid request" }, { status: 400 })
+      if (id === actor.id) return NextResponse.json({ error: "You cannot reset your own two-factor authentication. Turn it off from your Security page instead." }, { status: 400 })
+      const target = await findUserById(id)
+      if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 })
+      if (!target.totpEnabled) return NextResponse.json({ error: "Two-factor authentication is not turned on for this user." }, { status: 400 })
+      await clearTwoFactor(id)
+      await logActivity(actor.name, `reset two-factor authentication for ${target.name}`, target.email)
+      return NextResponse.json({ user: strip(await findUserById(id)) })
+    }
     const patch: { role?: UserRole; status?: "Active" | "Setup pending" | "Locked"; passwordSalt?: string; passwordHash?: string } = {}
     if (role !== undefined) { if (!roles.includes(role)) return NextResponse.json({ error: "Invalid role" }, { status: 400 }); patch.role = role }
     if (status !== undefined) {

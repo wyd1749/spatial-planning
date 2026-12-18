@@ -4,11 +4,11 @@ import { cookies } from "next/headers"
 import { db } from "./supabase"
 
 export type UserRole = "Senior officer" | "Management" | "Planning officer"
-export type UserRecord = { id: string; name: string; email: string; role: UserRole; passwordSalt: string; passwordHash: string; status: "Active" | "Setup pending" | "Locked"; failedAttempts: number }
+export type UserRecord = { id: string; name: string; email: string; role: UserRole; passwordSalt: string; passwordHash: string; status: "Active" | "Setup pending" | "Locked"; failedAttempts: number; totpEnabled: boolean }
 
-type UserRow = { id: string; name: string; email: string; role: string; password_salt: string; password_hash: string; status: string; failed_attempts: number | null }
-const COLS = "id,name,email,role,password_salt,password_hash,status,failed_attempts"
-const toUser = (r: UserRow): UserRecord => ({ id: r.id, name: r.name, email: r.email, role: r.role as UserRole, passwordSalt: r.password_salt, passwordHash: r.password_hash, status: r.status as UserRecord["status"], failedAttempts: r.failed_attempts ?? 0 })
+type UserRow = { id: string; name: string; email: string; role: string; password_salt: string; password_hash: string; status: string; failed_attempts: number | null; totp_enabled: boolean | null }
+const COLS = "id,name,email,role,password_salt,password_hash,status,failed_attempts,totp_enabled"
+const toUser = (r: UserRow): UserRecord => ({ id: r.id, name: r.name, email: r.email, role: r.role as UserRole, passwordSalt: r.password_salt, passwordHash: r.password_hash, status: r.status as UserRecord["status"], failedAttempts: r.failed_attempts ?? 0, totpEnabled: !!r.totp_enabled })
 const normEmail = (email: string) => email.trim().toLowerCase()
 
 const COOKIE = "spatial_session"

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { checkPassword, clearFailedLogins, createSessionToken, findUserByEmail, MAX_FAILED_LOGINS, recordFailedLogin, setSession } from "@/lib/auth"
+import { setPending } from "@/lib/twofa"
 import { logActivity } from "@/lib/store"
 
 export async function POST(req: Request) {
@@ -26,6 +27,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 })
     }
     await clearFailedLogins(user)
+    if (user.totpEnabled) {
+      // Password is right, but two-factor is on: NO session yet. The person must now enter a code on /login/verify.
+      await setPending(user.id)
+      return NextResponse.json({ requires2fa: true, redirectTo: "/login/verify", user: { name: user.name, role: user.role } })
+    }
     const token = createSessionToken({ id: user.id, name: user.name, email: user.email, role: user.role })
     await setSession(token)
     const redirectTo = user.role === "Senior officer" ? "/senior-dashboard" : user.role === "Management" ? "/management-dashboard" : "/planning-dashboard"

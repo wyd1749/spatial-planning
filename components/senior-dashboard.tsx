@@ -1,13 +1,13 @@
 "use client"
 
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react"
-import { ArrowRight, ChevronDown, Download, FileSpreadsheet, FilePlus2, Mail, KeyRound, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, SlidersHorizontal, Trash2, Users, X } from "lucide-react"
+import { ArrowRight, ChevronDown, Download, FileSpreadsheet, FilePlus2, Mail, KeyRound, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, ShieldOff, SlidersHorizontal, Trash2, Users, X } from "lucide-react"
 import { useLiveTick } from "@/lib/live"
 import ReportPreview, { tally, withColors, type RPCell } from "@/components/report-preview"
 import { CardHead, PortalShell, firstName, initials, useGreeting, type StatItem } from "@/components/portal"
 
 type StaffRole = "Senior officer" | "Management" | "Planning officer"
-type StaffMember = { id: number | string; name: string; email: string; role: StaffRole; status: "Active" | "Setup pending" | "Locked" }
+type StaffMember = { id: number | string; name: string; email: string; role: StaffRole; status: "Active" | "Setup pending" | "Locked"; totpEnabled?: boolean }
 
 type DeletionRequest = { id: string; targetId: string; status: "pending" | "approved" | "rejected"; reason: string; requestedBy: string; decidedBy: string | null }
 
@@ -168,6 +168,17 @@ export default function SeniorDashboard({ seniorName }: { seniorName: string }) 
     } catch { setNotice("Unable to connect to the account service.") }
   }
 
+  async function resetTwoFactor(member: StaffMember) {
+    if (!confirm(`Reset two-factor authentication for ${member.name}? Use this only if they lost their phone and recovery codes. They will sign in with just their password until they set it up again.`)) return
+    try {
+      const res = await fetch("/api/admin/users", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: member.id, resetTwoFactor: true }) })
+      const out = await res.json()
+      if (!res.ok) { setNotice(out.error || "Could not reset two-factor authentication."); return }
+      setStaff(current => current.map(m => m.id === member.id ? { ...m, totpEnabled: false } : m))
+      setNotice(`Two-factor authentication was reset for ${member.name}. Ask them to set it up again.`)
+    } catch { setNotice("Unable to connect to the account service.") }
+  }
+
   const stats: StatItem[] = [
     { key: "users", label: "Department Users", value: staff.length, tone: "blue", icon: Users },
     { key: "active", label: "Active Accounts", value: staff.filter(m => m.status === "Active").length, tone: "green", icon: ShieldCheck },
@@ -201,12 +212,14 @@ export default function SeniorDashboard({ seniorName }: { seniorName: string }) 
                     <td><label className="sr-only" htmlFor={`role-${m.id}`}>Role for {m.name}</label><select id={`role-${m.id}`} className="pt-in" style={{ minHeight: 38, width: 170 }} value={m.role} onChange={e => changeRole(m.id, e.target.value as StaffRole)}><option>Senior officer</option><option>Management</option><option>Planning officer</option></select></td>
                     <td><div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
                       <span className={`pt-pill ${m.status === "Active" ? "green" : "amber"}`} style={m.status === "Locked" ? { background: "#fee2e2", color: "#b91c1c" } : undefined}>{m.status}</span>
+                      {m.totpEnabled && <span className="pt-pill green" title="Two-factor authentication is on">2FA on</span>}
                       {req?.status === "pending" && <span className="pt-pill amber" title={`Requested by ${req.requestedBy}: ${req.reason}`}>Deletion pending approval</span>}
                       {req?.status === "approved" && <span className="pt-pill" style={{ background: "#dbeafe", color: "#1d4ed8" }} title={`Approved by ${req.decidedBy}`}>Approved, delete now</span>}
                       {req?.status === "rejected" && <span className="pt-pill" style={{ background: "#f1f5f9", color: "#475569" }} title={`Rejected by ${req.decidedBy}. You can send a new request.`}>Rejected</span>}
                     </div></td>
                     <td><div className="pt-ra">
                       <button aria-label={`Edit name of ${m.name}`} title="Edit name" onClick={() => { setRenameFor(m); setNewName(m.name) }}><Pencil size={17} /></button>
+                      {m.totpEnabled && !isSelf && <button aria-label={`Reset two-factor authentication for ${m.name}`} title="Reset two-factor authentication" onClick={() => resetTwoFactor(m)}><ShieldOff size={17} /></button>}
                       <button aria-label={`Change password for ${m.name}`} title="Change password" onClick={() => { setResetFor(m); setNewPw("") }}><KeyRound size={17} /></button>
                       <button aria-label={m.status === "Locked" ? `Unlock ${m.name}` : `Lock ${m.name}`} title={m.status === "Locked" ? "Unlock account" : "Lock account"} disabled={m.role === "Senior officer" && m.name === seniorName} onClick={() => toggleLock(m)}>{m.status === "Locked" ? <LockKeyholeOpen size={17} /> : <LockKeyhole size={17} />}</button>
                       <button

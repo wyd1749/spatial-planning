@@ -7,7 +7,7 @@ import { useLiveStatus, useLiveTick } from "@/lib/live"
 import { FINAL_STATUSES, MGMT_STAGES, WORKFLOW, normStage } from "@/lib/workflow"
 import {
   Activity, ArrowRight, Ban, Bell, CalendarDays, ChartColumn, ChevronDown, CircleAlert, CircleCheck, CircleHelp, CircleX,
-  ClipboardList, Clock3, FileCheck2, FilePlus2, FileText, Files, Hourglass, LayoutDashboard, Lock, LogOut, Menu, Search, Users, X,
+  ClipboardList, Clock3, FileCheck2, FilePlus2, FileText, Files, Hourglass, LayoutDashboard, Lock, LogOut, Menu, Search, ShieldCheck, Users, X,
   type LucideIcon,
 } from "lucide-react"
 
@@ -268,7 +268,7 @@ export function PortalShell({ role, name, eyebrow, title, subtitle, actions, sta
             <Link href="/workspace/activity" className="pt-icon" aria-label={unread > 0 ? `${unread} new activity updates` : "Recent activity"}>{unread > 0 && <span className="pt-bell-n">{unread > 99 ? "99+" : unread}</span>}<Bell size={20} /></Link>
             <div className="pt-user">
               <button aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(m => !m)}><span className="pt-avatar">{initials(name)}</span><strong>{firstName(name)}</strong><ChevronDown size={16} /></button>
-              {menu && <div className="pt-pop" role="menu"><div><strong>{name}</strong><small>{role}</small></div><a href="/logout" role="menuitem"><LogOut size={17} />Sign out</a></div>}
+              {menu && <div className="pt-pop" role="menu"><div><strong>{name}</strong><small>{role}</small></div><Link href="/account/security" role="menuitem"><ShieldCheck size={17} />Security</Link><a href="/logout" role="menuitem"><LogOut size={17} />Sign out</a></div>}
             </div>
           </div>
         </header>
