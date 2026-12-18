@@ -9,7 +9,7 @@ export const WORKFLOW: StageDef[] = [
   { label: "Application received", owner: "Planning officer", hint: "Application registered by the planning officer.", color: "#1d6fe0" },
   { label: "Requirements check", owner: "Planning officer", hint: "Check the application against the requirements (LPA).", color: "#3cb55e" },
   { label: "Acknowledgement", owner: "Planning officer", hint: "Acknowledge the applicant within 2 weeks and report to the Director.", color: "#14b8a6" },
-  { label: CIRC_ADVERT, owner: "Planning officer", hint: "Circulate to internal and external bodies and advertise, side by side, within 1 month.", color: "#f59a3d" },
+  { label: CIRC_ADVERT, owner: "Planning officer", hint: "Circulate to internal and external bodies and advertise (if required), side by side, within 1 month.", color: "#f59a3d" },
   { label: "Management review", owner: "Management", hint: "Management reviews the planning officer's report.", color: "#4a5fd8" },
   { label: "Committee", owner: "Management", hint: "Report to the Public Works and Townlands committee.", color: "#7a45c9" },
   { label: "Council resolution", owner: "Management", hint: "Full Council resolution.", color: "#9db4d8" },

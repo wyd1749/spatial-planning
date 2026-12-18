@@ -117,7 +117,7 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
           {wf && <div className="pt-kv" style={{ marginBottom: 14 }}>
             <div><small>Due date</small><strong>{fmt(wf.deadlines.due)}</strong></div>
             <div><small>Acknowledge by</small><strong style={ackLate ? { color: "#d11f26" } : undefined}>{fmt(wf.deadlines.acknowledgeBy)}{ackLate ? " (late)" : ""}</strong></div>
-            <div><small>Advertising</small><strong>{wf.deadlines.advertisedFrom ? `${fmt(wf.deadlines.advertisedFrom)} – ${fmt(wf.deadlines.advertisedUntil)}` : "Not started"}</strong></div>
+            <div><small>Advertising</small><strong>{wf.flags.requiresAdvertising === false ? "Not required" : wf.deadlines.advertisedFrom ? `${fmt(wf.deadlines.advertisedFrom)} – ${fmt(wf.deadlines.advertisedUntil)}` : "Not started"}</strong></div>
           </div>}
 
           {wf?.blocker && app.status !== "Approved" && !cancelled && <div className="pt-blocker"><CircleAlert size={18} /><span>{wf.blocker}</span></div>}
@@ -128,6 +128,11 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
 
           {wf && !cancelled && stage === "Acknowledgement" && (
             <div className="pt-todo">
+              <label className="pt-field" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>Requires advertising?
+                <select className="pt-in" style={{ width: 110 }} aria-label="Requires advertising" value={wf.flags.requiresAdvertising === false ? "No" : "Yes"} disabled={!can.setAdvertising || busy} onChange={e => act("set_advertising", { required: e.target.value === "Yes" })}>
+                  <option>Yes</option><option>No</option>
+                </select>
+              </label>
               {wf.flags.acknowledgedAt ? <span className="pt-tick"><Check size={16} />Acknowledgement sent {fmt(wf.flags.acknowledgedAt)}</span> : <button className="pt-btn sm" disabled={!can.acknowledge || busy} onClick={() => act("acknowledge")}>Mark acknowledgement sent</button>}
               {wf.flags.directorReportAt ? <span className="pt-tick"><Check size={16} />Director report submitted {fmt(wf.flags.directorReportAt)}</span> : <button className="pt-btn sm" disabled={!can.directorReport || busy} onClick={() => act("director_report")}>Mark Director report submitted</button>}
             </div>
@@ -146,6 +151,8 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
               <button className="pt-btn sm" style={{ color: "#c01f26" }} disabled={busy} onClick={() => confirm("Record that Council rejected this application? It will be closed.") && act("council_decision", { decision: "rejected" })}>Council rejected</button>
             </div>
           )}
+
+          {wf && !cancelled && stage === CIRC_ADVERT && wf.flags.requiresAdvertising === false && <div className="pt-note info"><Check size={17} /><span>Circulation only. Advertising is not required for this application, so there is no 1-month wait.</span></div>}
 
           {wf?.next && !cancelled && stage !== "Council resolution" && stage !== "Permit issuance" && (
             <div className="pt-todo"><button className="pt-btn pri" disabled={!can.advance || busy} onClick={() => act("advance")}>Move to {wf.next}</button></div>
@@ -179,7 +186,7 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
 
         {wf && (stage === CIRC_ADVERT || wf.circulation.length > 0) && (
           <section className="pt-card">
-            <CardHead icon={Users} title="Circulation" count={`${wf.circulation.filter((x: any) => x.status !== "Pending").length}/${wf.circulation.length} replied`} sub={stage === CIRC_ADVERT ? "Collect replies while the 1-month advertising period runs" : "Internal and external bodies this application is circulated to"} />
+            <CardHead icon={Users} title="Circulation" count={`${wf.circulation.filter((x: any) => x.status !== "Pending").length}/${wf.circulation.length} replied`} sub={stage === CIRC_ADVERT ? (wf.flags.requiresAdvertising === false ? "Collect replies from each body. No advertising is required" : "Collect replies while the 1-month advertising period runs") : "Internal and external bodies this application is circulated to"} />
             <div className="pt-tw">
               <table className="pt-table pt-circ" style={{ minWidth: 640 }}>
                 <thead><tr><th>Body</th><th>Type</th><th>Reply</th><th>Note</th>{can.circulation && <th />}</tr></thead>

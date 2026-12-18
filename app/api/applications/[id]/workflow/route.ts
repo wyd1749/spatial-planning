@@ -10,13 +10,15 @@ export const dynamic = "force-dynamic"
 const ORDER = WORKFLOW.map(s => s.label)
 const today = () => new Date().toISOString().slice(0, 10)
 const plusMonth = (iso: string) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); return d.toISOString().slice(0, 10) }
+// Development only: lets you test later stages without waiting out the 1-month advertising period.
+const skipWait = process.env.NODE_ENV !== "production" && process.env.SP_SKIP_ADVERTISING_WAIT === "true"
 const fail = (message: string, status = 400) => NextResponse.json({ error: message }, { status })
 type User = { id: string; role: string; name: string }
 
 async function load(idOrRef: string) {
   const app = await getApplication(idOrRef)
   if (!app) return null
-  const ex = await db().from("applications").select("due,acknowledge_by,acknowledged_at,director_report_at,advertised_from,advertised_until,permit_prepared_at,permit_issued_at").eq("id", app.id).single()
+  const ex = await db().from("applications").select("due,acknowledge_by,acknowledged_at,director_report_at,advertised_from,advertised_until,requires_advertising,permit_prepared_at,permit_issued_at").eq("id", app.id).single()
   if (ex.error) throw ex.error
   const circ = await db().from("application_circulation").select("*").eq("application_id", app.id).order("created_at", { ascending: true })
   if (circ.error) throw circ.error
@@ -37,7 +39,8 @@ function evaluate(user: User, c: Ctx) {
   const actor = mgmtStage ? mgmt : staff
   const pending = c.circ.filter(x => x.status === "Pending").length
   const next = idx >= 0 && idx < ORDER.length - 1 ? ORDER[idx + 1] : null
-  const advRunning = !!c.ex.advertised_until && c.ex.advertised_until > today()
+  const needsAdv = c.ex.requires_advertising !== false // decided at Acknowledgement; Yes unless the officer chose No
+  const advRunning = needsAdv && !skipWait && !!c.ex.advertised_until && c.ex.advertised_until > today()
 
   let blocker = ""
   if (closed) blocker = c.app.status === "Cancelled" ? "This application is cancelled. Reopen it first." : "This application is closed."
@@ -66,6 +69,7 @@ function evaluate(user: User, c: Ctx) {
       preparePermit: open && staff && stage === "Permit issuance" && !c.ex.permit_prepared_at,
       approvePermit: open && mgmt && stage === "Permit issuance" && !!c.ex.permit_prepared_at,
       acknowledge: open && staff && stage === "Acknowledgement" && !c.ex.acknowledged_at,
+      setAdvertising: open && staff && stage === "Acknowledgement", // locked once the application moves on
       directorReport: open && staff && stage === "Acknowledgement" && !c.ex.director_report_at,
       circulation: open && staff && stage === CIRC_ADVERT,
     },
@@ -77,7 +81,7 @@ function view(user: User, c: Ctx) {
   return {
     stage: e.stage, status: c.app.status, next: e.next, blocker: e.blocker, can: e.can,
     deadlines: { due: c.ex.due, acknowledgeBy: c.ex.acknowledge_by, advertisedFrom: c.ex.advertised_from, advertisedUntil: c.ex.advertised_until },
-    flags: { acknowledgedAt: c.ex.acknowledged_at, directorReportAt: c.ex.director_report_at, permitPreparedAt: c.ex.permit_prepared_at, permitIssuedAt: c.ex.permit_issued_at },
+    flags: { requiresAdvertising: c.ex.requires_advertising !== false, acknowledgedAt: c.ex.acknowledged_at, directorReportAt: c.ex.director_report_at, permitPreparedAt: c.ex.permit_prepared_at, permitIssuedAt: c.ex.permit_issued_at },
     circulation: c.circ.map(x => ({ id: x.id, body: x.body, kind: x.kind, status: x.status, note: x.note, updatedBy: x.updated_by, updatedAt: x.updated_at })),
     history: c.hist.map(h => ({ id: h.id, from: h.from_stage, to: h.to_stage, by: h.moved_by, note: h.note, at: h.created_at })),
   }
@@ -124,19 +128,28 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         if (!e.canAdvance || !e.next) return fail(e.blocker || "Can’t move this application.", 409)
         const to = e.next
         const patch: Record<string, unknown> = { status: to === "Management review" ? "Review" : "In progress" }
-        if (to === CIRC_ADVERT) { // circulation and the 1-month advertising period start together
-          const t = today(); patch.advertised_from = t; patch.advertised_until = plusMonth(t)
+        const noAdv = to === CIRC_ADVERT && c.ex.requires_advertising === false
+        if (to === CIRC_ADVERT) { // circulation starts; the 1-month advertising period starts with it unless advertising isn't required
+          if (noAdv) { patch.advertised_from = null; patch.advertised_until = null }
+          else { const t = today(); patch.advertised_from = t; patch.advertised_until = plusMonth(t) }
           if (c.circ.length === 0) {
             const rows = defaultCirculation(c.app.type).map(x => ({ id: `circ-${randomUUID()}`, application_id: c.app.id, body: x.body, kind: x.kind }))
             if (rows.length) { const r = await db().from("application_circulation").insert(rows); if (r.error) throw r.error }
           }
         }
-        await moveTo(user, c, to, patch, `moved application to ${to}`)
+        await moveTo(user, c, to, patch, `moved application to ${to}`, noAdv ? "Advertising not required" : undefined)
         break
       }
       case "acknowledge":
         if (!e.can.acknowledge) return fail("Not available right now.", 409)
         await patchApp(c, { acknowledged_at: new Date().toISOString() }); await logActivity(user.name, "sent the acknowledgement for", ref); break
+      case "set_advertising": {
+        if (!e.can.setAdvertising) return fail("Advertising can only be decided at the Acknowledgement stage.", 409)
+        if (typeof body.required !== "boolean") return fail("Choose Yes or No.")
+        await patchApp(c, { requires_advertising: body.required })
+        await logActivity(user.name, body.required ? "marked as requiring advertising:" : "marked as not requiring advertising:", ref)
+        break
+      }
       case "director_report":
         if (!e.can.directorReport) return fail("Not available right now.", 409)
         await patchApp(c, { director_report_at: new Date().toISOString() }); await logActivity(user.name, "submitted the Director report for", ref); break
@@ -186,7 +199,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     }
   } catch (err: any) {
     console.error("workflow action failed:", err?.message || err)
-    return fail(`Could not save: ${err?.message || "unknown error"}${err?.code ? ` (code ${err.code})` : ""}. If this mentions a missing table or column, run migration-005 again.`, 500)
+    return fail(`Could not save: ${err?.message || "unknown error"}${err?.code ? ` (code ${err.code})` : ""}. If this mentions a missing table or column, run migration-009 (it adds the advertising choice).`, 500)
   }
   c = (await load(c.app.id)) ?? c
   return NextResponse.json(view(user, c))
