@@ -61,6 +61,20 @@ export async function deleteUser(id: string): Promise<boolean> {
   return (data?.length ?? 0) > 0
 }
 
+export async function findUserById(id: string): Promise<UserRecord | null> {
+  const { data, error } = await db().from("staff_users").select(COLS).eq("id", id).maybeSingle()
+  if (error) throw error
+  return data ? toUser(data as UserRow) : null
+}
+/** Renames a user AND the officer name on all their applications in one database transaction (rpc rename_staff_user, from migration-011). */
+export async function renameUser(id: string, name: string): Promise<{ oldName: string; applications: number } | null> {
+  const { data, error } = await db().rpc("rename_staff_user", { p_id: id, p_name: name })
+  if (error) throw error
+  const out = data as { old?: string; applications?: number } | null
+  if (!out || typeof out.old !== "string") return null
+  return { oldName: out.old, applications: Number(out.applications ?? 0) }
+}
+
 // ---------- Passwords & sessions (unchanged) ----------
 export function hashPassword(password: string, salt = randomBytes(16).toString("hex")) { return { salt, hash: scryptSync(password, salt, 64).toString("hex") } }
 export function checkPassword(password: string, salt: string, hash: string) { const candidate = scryptSync(password, salt, 64); const stored = Buffer.from(hash, "hex"); return stored.length === candidate.length && timingSafeEqual(candidate, stored) }

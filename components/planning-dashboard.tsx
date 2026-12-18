@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowRight, CalendarDays, ChartColumn, ChevronDown, CircleCheck, Clock3, Download, Eye, FileSpreadsheet, FilePlus2, ShieldCheck, FolderOpen, Info, MoreHorizontal, Pencil, Search, SlidersHorizontal, Zap } from "lucide-react"
+import { ArrowRight, CalendarDays, ChartColumn, Check, ChevronDown, CircleCheck, Clock3, Download, Eye, FileSpreadsheet, FilePlus2, ShieldCheck, FolderOpen, Info, MoreHorizontal, Pencil, Search, SlidersHorizontal, UserX, X, Zap } from "lucide-react"
 import { useLiveTick } from "@/lib/live"
 import { normStage } from "@/lib/workflow"
 import PermitPreview from "@/components/permit-preview"
 import ReportPreview, { tally, withColors, type RPCell } from "@/components/report-preview"
 import { CardHead, DATE_RANGES, STAGES, STATUS_FILTERS, StatusPill, PortalShell, appStatItems, inRange, matchStatus, useApps, useGreeting, firstName, type Role } from "@/components/portal"
+
+type DeletionReq = { id: string; targetName: string; targetEmail: string; targetRole: string; requestedBy: string; reason: string; createdAt: string }
 
 export default function PlanningDashboard({ role, name }: { role: Role; name: string }) {
   const router = useRouter()
@@ -22,8 +24,15 @@ export default function PlanningDashboard({ role, name }: { role: Role; name: st
   const [notice, setNotice] = useState("")
   const [preview, setPreview] = useState(false)
   const [permits, setPermits] = useState(false)
+  const [delReqs, setDelReqs] = useState<DeletionReq[]>([])
+  const [deciding, setDeciding] = useState("")
   useEffect(() => { fetch("/api/activity").then(r => r.json()).then(d => setActivity(d.activity || [])).catch(() => {}) }, [tick])
   useEffect(() => { if (error) setNotice(error) }, [error])
+  // Management only: pending account-deletion requests from Senior officers (refreshes on every live tick).
+  useEffect(() => {
+    if (!isManager) return
+    fetch("/api/admin/deletion-requests").then(r => r.ok ? r.json() : Promise.reject()).then(d => setDelReqs(d.requests || [])).catch(() => {})
+  }, [tick, isManager])
 
   const rows = useMemo(() => apps.filter(a =>
     `${a.reference} ${a.applicant} ${a.type} ${a.stand} ${a.officer}`.toLowerCase().includes(search.toLowerCase()) && matchStatus(a, status) && inRange(a.received, range)
@@ -51,6 +60,17 @@ export default function PlanningDashboard({ role, name }: { role: Role; name: st
     const link = document.createElement("a"); link.href = url; link.download = "spatial-planning-applications.csv"; link.click(); URL.revokeObjectURL(url)
   }
   const open = (a: { id?: string; reference: string }) => router.push(`/applications/${a.id || encodeURIComponent(a.reference)}`)
+  async function decide(r: DeletionReq, decision: "approve" | "reject") {
+    if (decision === "approve" && !confirm(`Approve deleting ${r.targetName}'s account? ${r.requestedBy} will then be able to delete it.`)) return
+    setDeciding(r.id)
+    try {
+      const res = await fetch("/api/admin/deletion-requests", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, decision }) })
+      const out = await res.json()
+      if (!res.ok) { setNotice(out.error || "Could not record your decision."); return }
+      setDelReqs(cur => cur.filter(x => x.id !== r.id))
+      setNotice(decision === "approve" ? `Approved. ${r.requestedBy} can now delete ${r.targetName}'s account.` : `Rejected the request to delete ${r.targetName}'s account.`)
+    } catch { setNotice("Unable to connect to the account service.") } finally { setDeciding("") }
+  }
 
   return (
     <PortalShell
@@ -61,6 +81,30 @@ export default function PlanningDashboard({ role, name }: { role: Role; name: st
       actions={<>{isManager && <button className="pt-btn" onClick={() => setPermits(true)}><ShieldCheck size={18} />Permit preview</button>}<button className="pt-btn" disabled={apps.length === 0} onClick={() => setPreview(true)}><FileSpreadsheet size={18} />Preview</button><button className="pt-btn" onClick={exportCSV}><Download size={18} />Export report</button><button className="pt-btn pri" onClick={() => router.push("/applications/new")}><FilePlus2 size={18} />New application</button></>}
       stats={appStatItems(apps, "dash", key => router.push(`/applications?status=${encodeURIComponent(key)}`))}
     >
+      {isManager && delReqs.length > 0 && (
+        <section className="pt-card" style={{ borderLeft: "4px solid #f08a14" }}>
+          <CardHead icon={UserX} title="Account deletion requests" count={`${delReqs.length} pending`} sub="A Senior officer cannot delete these accounts until you approve." />
+          <div className="pt-tw">
+            <table className="pt-table" style={{ minWidth: 620 }}>
+              <thead><tr><th>Account</th><th>Requested by</th><th>Reason</th><th style={{ textAlign: "right", paddingRight: 18 }}>Decision</th></tr></thead>
+              <tbody>
+                {delReqs.map(r => (
+                  <tr key={r.id}>
+                    <td><strong>{r.targetName}</strong><span className="pt-t2">{r.targetEmail} · {r.targetRole}</span></td>
+                    <td>{r.requestedBy}<span className="pt-t2">{new Date(r.createdAt).toLocaleDateString("en-GB")}</span></td>
+                    <td style={{ whiteSpace: "normal", maxWidth: 280 }}>{r.reason}</td>
+                    <td><div className="pt-ra" style={{ gap: 8 }}>
+                      <button className="pt-btn pri sm" disabled={deciding === r.id} onClick={() => decide(r, "approve")}><Check size={16} />Approve</button>
+                      <button className="pt-btn sm" disabled={deciding === r.id} onClick={() => decide(r, "reject")}><X size={16} />Reject</button>
+                    </div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       <div className="pt-grid2">
         <section className="pt-card">
           <CardHead icon={ChartColumn} title="Applications by Stage" sub="Current distribution across the workflow process" />
