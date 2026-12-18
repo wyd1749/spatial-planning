@@ -10,7 +10,7 @@ const FIELDS: [string, string, string, boolean][] = [
   ["phone", "Phone number", "text", false], ["due", "Due date (4 months for Subdivision, 3 months for other types)", "date", false],
   ["stand", "Property / stand details", "text", true],
 ]
-const TYPES = ["Subdivision", "Special consent", "Change of use", "Consolidation", "New development", "Other"]
+const TYPES = ["Subdivision", "Special consent", "Consolidation", "New development", "Other"]
 const months = (t: string) => (t === "Subdivision" ? 4 : 3)
 const dueFor = (t: string) => { const d = new Date(); d.setMonth(d.getMonth() + months(t)); return d.toISOString().slice(0, 10) }
 // Same prefix the server builds: SP/<year>/<first 3 letters of the type>/ - then REG- and the number staff type.

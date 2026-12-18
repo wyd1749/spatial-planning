@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { currentUser } from "@/lib/auth"
 import { createApplication, DuplicateReferenceError, InvalidDateError, InvalidNumberError, listApplications, logActivity } from "@/lib/store"
 
-const allowedTypes = ["Subdivision", "Special consent", "Change of use", "Consolidation", "New development", "Other"]
+const allowedTypes = ["Subdivision", "Special consent", "Consolidation", "New development", "Other"]
 
 export async function GET(req: Request) {
   const user = await currentUser(); if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })

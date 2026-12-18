@@ -24,7 +24,7 @@ export const MGMT_STAGES = ["Management review", "Committee", "Council resolutio
 export const FINAL_STATUSES = ["Approved", "Rejected", "Closed", "Cancelled"]
 export const CIRCULATION_STATUSES = ["Pending", "Replied", "No objection", "Objection"]
 
-/** Months allowed from the date received: Subdivision 4, everything else 3 (Change of use, Special consent, ...). */
+/** Months allowed from the date received: Subdivision 4, everything else 3 (Special consent, Consolidation, New development, ...). */
 export const timeframeMonths = (type: string) => (type === "Subdivision" ? 4 : 3)
 
 /** Bodies the application is circulated to. Officers can add or remove bodies on each application. */
