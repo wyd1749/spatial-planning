@@ -26,7 +26,7 @@ export default function TwoFactorVerify() {
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#eef4fc", padding: 16, fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif" }}>
       <form onSubmit={submit} style={{ width: "min(420px,100%)", background: "#fff", borderRadius: 14, padding: 28, boxShadow: "0 10px 30px rgba(15,30,60,.12)", display: "grid", gap: 16 }}>
         <div style={{ textAlign: "center" }}>
-          <img src="/portal-logo.png" alt="City of Mutare Spatial Planning Department" style={{ height: 56, marginBottom: 8 }} />
+          <img src="/portal-logo.png" alt="City of Mutare Spatial Planning Department" style={{ display: "block", margin: "0 auto 12px", height: 72, width: "auto", maxWidth: "100%" }} />
           <h1 style={{ margin: 0, fontSize: 22, color: "#10213f" }}>Two-step verification</h1>
           <p style={{ margin: "8px 0 0", color: "#52617d", fontSize: 15, lineHeight: 1.5 }}>
             {recovery ? "Enter one of your recovery codes. Each code works only once." : "Open your authenticator app and enter the 6-digit code for Spatial Planning."}
