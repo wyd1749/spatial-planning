@@ -11,6 +11,11 @@ type StaffMember = { id: number | string; name: string; email: string; role: Sta
 
 type DeletionRequest = { id: string; targetId: string; status: "pending" | "approved" | "rejected"; reason: string; requestedBy: string; decidedBy: string | null }
 
+// A rejection is a one-time notice: it shows until the page is refreshed, then it clears.
+const SEEN_KEY = "seen-deletion-rejections"
+const readSeen = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "[]") } catch { return [] } }
+const writeSeen = (ids: string[]) => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(Array.from(new Set(ids)).slice(-200))) } catch {} }
+
 /** Small modal used by the password, rename and deletion-request boxes. */
 function Dialog({ label, onClose, onSubmit, children }: { label: string; onClose: () => void; onSubmit: (e: FormEvent) => void; children: ReactNode }) {
   return (
@@ -50,7 +55,15 @@ export default function SeniorDashboard({ seniorName }: { seniorName: string }) 
   const [reason, setReason] = useState("")
 
   useEffect(() => {
-    fetch("/api/admin/users").then(r => r.ok ? r.json() : Promise.reject()).then(data => { setStaff(data.users.map((u: any) => ({ ...u, status: u.status || "Active" }))); setRequests(data.deletionRequests || []) })
+    fetch("/api/admin/users").then(r => r.ok ? r.json() : Promise.reject()).then(data => { setStaff(data.users.map((u: any) => ({ ...u, status: u.status || "Active" }))); 
+      const incoming: DeletionRequest[] = data.deletionRequests || []
+      const seen = readSeen()
+      setRequests(current => {
+        const shownNow = new Set(current.filter(r => r.status === "rejected").map(r => r.id))
+        return incoming.filter(r => r.status !== "rejected" || shownNow.has(r.id) || !seen.includes(r.id))
+      })
+      writeSeen([...seen, ...incoming.filter(r => r.status === "rejected").map(r => r.id)])
+    })
       .catch(() => setNotice("Could not load saved users. Ensure you are signed in as Senior Officer."))
   }, [tick])
 
