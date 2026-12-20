@@ -4,7 +4,7 @@ import { completeFor, findApprovedFor, isLastManagement, latestPerTarget } from 
 import { clearTwoFactor } from "@/lib/twofa"
 import { logActivity } from "@/lib/store"
 
-const roles: UserRole[] = ["Senior officer", "Management", "Planning officer"]
+const roles: UserRole[] = ["Senior officer", "Management", "Planning officer", "Administrator"]
 const strip = ({ passwordHash, passwordSalt, ...safe }: any) => safe
 
 export async function GET() {

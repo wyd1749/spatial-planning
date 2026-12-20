@@ -6,7 +6,7 @@ import { useLiveTick } from "@/lib/live"
 import ReportPreview, { tally, withColors, type RPCell } from "@/components/report-preview"
 import { CardHead, PortalShell, firstName, initials, useGreeting, type StatItem } from "@/components/portal"
 
-type StaffRole = "Senior officer" | "Management" | "Planning officer"
+type StaffRole = "Senior officer" | "Management" | "Planning officer" | "Administrator"
 type StaffMember = { id: number | string; name: string; email: string; role: StaffRole; status: "Active" | "Setup pending" | "Locked"; totpEnabled?: boolean }
 
 type DeletionRequest = { id: string; targetId: string; status: "pending" | "approved" | "rejected"; reason: string; requestedBy: string; decidedBy: string | null }
@@ -29,6 +29,7 @@ const roleDescriptions: Record<StaffRole, string> = {
   "Senior officer": "Create staff accounts and assign roles",
   Management: "Review applications and team workload",
   "Planning officer": "Work on assigned applications and consultations",
+  Administrator: "Register new applications and assign them to officers",
 }
 const AVATARS = ["#5b7aa8", "#1e9a3f", "#f08a14", "#7a45c9"]
 
@@ -183,7 +184,7 @@ export default function SeniorDashboard({ seniorName }: { seniorName: string }) 
     { key: "users", label: "Department Users", value: staff.length, tone: "blue", icon: Users },
     { key: "active", label: "Active Accounts", value: staff.filter(m => m.status === "Active").length, tone: "green", icon: ShieldCheck },
     { key: "pending", label: "Setup Pending", value: staff.filter(m => m.status === "Setup pending").length, tone: "orange", icon: Mail },
-    { key: "roles", label: "Roles Available", value: 3, tone: "purple", icon: SlidersHorizontal },
+    { key: "roles", label: "Roles Available", value: 4, tone: "purple", icon: SlidersHorizontal },
   ]
 
   return (
@@ -197,7 +198,7 @@ export default function SeniorDashboard({ seniorName }: { seniorName: string }) 
             right={<div className="pt-acts"><button className="pt-btn sm" disabled={staff.length === 0} onClick={() => setPreview(true)}><FileSpreadsheet size={16} />Preview</button><button className="pt-btn sm" onClick={exportUsersCSV}><Download size={16} />Export</button></div>} />
           <div className="pt-tools">
             <label className="pt-search"><Search size={18} /><input aria-label="Search users" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by name, email or role" /></label>
-            <label className="pt-sel"><SlidersHorizontal size={16} /><select value={roleFilter} onChange={e => setRoleFilter(e.target.value)} aria-label="Filter by role"><option value="all">All roles</option><option>Senior officer</option><option>Management</option><option>Planning officer</option></select><ChevronDown size={15} /></label>
+            <label className="pt-sel"><SlidersHorizontal size={16} /><select value={roleFilter} onChange={e => setRoleFilter(e.target.value)} aria-label="Filter by role"><option value="all">All roles</option><option>Senior officer</option><option>Management</option><option>Planning officer</option><option>Administrator</option></select><ChevronDown size={15} /></label>
           </div>
           <div className="pt-tw">
             <table className="pt-table" style={{ minWidth: 620 }}>
@@ -209,7 +210,7 @@ export default function SeniorDashboard({ seniorName }: { seniorName: string }) 
                   return (
                   <tr key={m.id}>
                     <td><div className="pt-ucell"><span className="pt-avatar" style={{ background: AVATARS[i % 4] }}>{initials(m.name)}</span><span><strong>{m.name}</strong><span className="pt-t2">{m.email}</span></span></div></td>
-                    <td><label className="sr-only" htmlFor={`role-${m.id}`}>Role for {m.name}</label><select id={`role-${m.id}`} className="pt-in" style={{ minHeight: 38, width: 170 }} value={m.role} onChange={e => changeRole(m.id, e.target.value as StaffRole)}><option>Senior officer</option><option>Management</option><option>Planning officer</option></select></td>
+                    <td><label className="sr-only" htmlFor={`role-${m.id}`}>Role for {m.name}</label><select id={`role-${m.id}`} className="pt-in" style={{ minHeight: 38, width: 170 }} value={m.role} onChange={e => changeRole(m.id, e.target.value as StaffRole)}><option>Senior officer</option><option>Management</option><option>Planning officer</option><option>Administrator</option></select></td>
                     <td><div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
                       <span className={`pt-pill ${m.status === "Active" ? "green" : "amber"}`} style={m.status === "Locked" ? { background: "#fee2e2", color: "#b91c1c" } : undefined}>{m.status}</span>
                       {m.totpEnabled && <span className="pt-pill green" title="Two-factor authentication is on">2FA on</span>}
@@ -247,7 +248,7 @@ export default function SeniorDashboard({ seniorName }: { seniorName: string }) 
               <label className="pt-field">Full name<input className="pt-in" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Rudo Ncube" required /></label>
               <label className="pt-field">Department email<input className="pt-in" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@department.gov" required /></label>
               <label className="pt-field">Initial password<input className="pt-in" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} minLength={8} placeholder="At least 8 characters" required /></label>
-              <label className="pt-field">Assign role<select className="pt-in" value={role} onChange={e => setRole(e.target.value as StaffRole)}><option>Planning officer</option><option>Management</option><option>Senior officer</option></select></label>
+              <label className="pt-field">Assign role<select className="pt-in" value={role} onChange={e => setRole(e.target.value as StaffRole)}><option>Planning officer</option><option>Management</option><option>Senior officer</option><option>Administrator</option></select></label>
               <div className="pt-note info"><ShieldCheck size={17} /><span>{roleDescriptions[role]}</span></div>
               <button className="pt-btn pri" type="submit">Create account <ArrowRight size={17} /></button>
             </form>

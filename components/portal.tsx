@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 
 /* ---------- shared types + helpers ---------- */
-export type Role = "Senior officer" | "Management" | "Planning officer"
+export type Role = "Senior officer" | "Management" | "Planning officer" | "Administrator"
 export type AppRec = { id?: string; reference: string; applicant: string; type: string; stand: string; stage: string; officer: string; received: string; due: string; status: string; [k: string]: any }
 
 export const STAGES = WORKFLOW
@@ -127,6 +127,13 @@ const NAV: Record<Role, { main: NavItem[]; dept: NavItem[] }> = {
       { label: "My applications", href: "/applications", icon: ClipboardList, count: "apps" },
       { label: "Consultations", href: "/workspace/consultations", icon: Files },
       { label: "Register application", href: "/applications/new", icon: FilePlus2 },
+    ],
+    dept: [],
+  },
+  Administrator: {
+    main: [
+      { label: "Dashboard", href: "/administrator-dashboard", icon: LayoutDashboard },
+      { label: "Activity log", href: "/workspace/activity", icon: Activity },
     ],
     dept: [],
   },

@@ -1,2 +1,2 @@
-import PlanningDashboard from "@/components/planning-dashboard";import {currentUser} from "@/lib/auth";import{redirect}from"next/navigation";
-export default async function PlanningDashboardPage(){const user=await currentUser();if(!user)redirect("/");if(user.role==="Senior officer")redirect("/senior-dashboard");return <PlanningDashboard role={user.role as "Management" | "Planning officer"} name={user.name}/>}
+import PlanningDashboard from "@/components/planning-dashboard";import {currentUser} from "@/lib/auth";import{redirect}from"next/navigation";import{roleHome}from"@/lib/role-home";
+export default async function PlanningDashboardPage(){const user=await currentUser();if(!user)redirect("/");if(user.role!=="Management"&&user.role!=="Planning officer")redirect(roleHome(user.role));return <PlanningDashboard role={user.role as "Management" | "Planning officer"} name={user.name}/>}

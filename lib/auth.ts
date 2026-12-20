@@ -3,7 +3,7 @@ import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from
 import { cookies } from "next/headers"
 import { db } from "./supabase"
 
-export type UserRole = "Senior officer" | "Management" | "Planning officer"
+export type UserRole = "Senior officer" | "Management" | "Planning officer" | "Administrator"
 export type UserRecord = { id: string; name: string; email: string; role: UserRole; passwordSalt: string; passwordHash: string; status: "Active" | "Setup pending" | "Locked"; failedAttempts: number; totpEnabled: boolean }
 
 type UserRow = { id: string; name: string; email: string; role: string; password_salt: string; password_hash: string; status: string; failed_attempts: number | null; totp_enabled: boolean | null }

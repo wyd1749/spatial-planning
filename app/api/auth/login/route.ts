@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { checkPassword, clearFailedLogins, createSessionToken, findUserByEmail, MAX_FAILED_LOGINS, recordFailedLogin, setSession } from "@/lib/auth"
 import { setPending } from "@/lib/twofa"
 import { logActivity } from "@/lib/store"
+import { roleHome } from "@/lib/role-home"
 
 export async function POST(req: Request) {
   try {
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
     }
     const token = createSessionToken({ id: user.id, name: user.name, email: user.email, role: user.role })
     await setSession(token)
-    const redirectTo = user.role === "Senior officer" ? "/senior-dashboard" : user.role === "Management" ? "/management-dashboard" : "/planning-dashboard"
+    const redirectTo = roleHome(user.role)
     return NextResponse.json({ redirectTo, user: { name: user.name, role: user.role } })
   } catch { return NextResponse.json({ error: "Unable to sign in." }, { status: 500 }) }
 }

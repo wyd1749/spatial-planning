@@ -8,6 +8,7 @@ export type AppRecord = {
   notes: { id: string; text: string; author: string; createdAt: string }[];
   consultationResponses: { id: string; stakeholder: string; response: string; createdAt: string }[];
   decision?: string; documents: { id: string; name: string; description: string; addedAt: string }[];
+  allocationStatus: string; registeredBy?: string; detailsIncomplete: boolean // Unallocated -> Officer selected -> Assigned; detailsIncomplete stays true until an officer fills in the applicant name
 }
 export type Activity = { id: string; user: string; action: string; application?: string; createdAt: string }
 
@@ -40,7 +41,7 @@ export function parseDateInput(value: unknown): string | null {
 function toApp(r: any): AppRecord {
   const byDate = (key: string) => (a: any, b: any) => new Date(a[key]).getTime() - new Date(b[key]).getTime()
   return {
-    id: r.id, reference: r.reference, applicant: r.applicant, email: r.email ?? "", phone: r.phone ?? "", type: r.type, stand: r.stand,
+    id: r.id, reference: r.reference, applicant: String(r.applicant ?? "").trim() ? r.applicant : "Details not yet completed", detailsIncomplete: !String(r.applicant ?? "").trim(), allocationStatus: r.allocation_status ?? "Assigned", registeredBy: r.registered_by ?? undefined, email: r.email ?? "", phone: r.phone ?? "", type: r.type, stand: r.stand,
     stage: r.stage, officer: r.officer, received: fmtDate(r.received), due: fmtDate(r.due), status: r.status, description: r.description ?? "",
     decision: r.decision ?? undefined,
     notes: (r.case_notes ?? []).sort(byDate("created_at")).map((n: any) => ({ id: n.id, text: n.text, author: n.author, createdAt: n.created_at })),
@@ -51,6 +52,7 @@ function toApp(r: any): AppRecord {
 
 // Planning officers may only open applications assigned to them (same rule as before).
 export function canAccess(user: { role: string; name: string }, app: { officer: string }) {
+  if (user.role === "Administrator") return false // Administrators register and assign applications; they never open case records, notes or documents
   if (user.role !== "Planning officer") return true
   const officer = app.officer.toLowerCase()
   const name = user.name.trim()
@@ -97,12 +99,12 @@ export function normaliseRegNumber(value: unknown): string {
   return `REG-${digits}`
 }
 
-export async function createApplication(input: { number: string; applicant: string; type: string; stand: string; email?: string; phone?: string; officer: string; due?: string; description?: string }): Promise<AppRecord> {
+export async function createApplication(input: { number: string; applicant?: string; registeredBy?: string; allocation?: "Unallocated" | "Officer selected" | "Assigned"; type: string; stand: string; email?: string; phone?: string; officer: string; due?: string; description?: string }): Promise<AppRecord> {
   const number = normaliseRegNumber(input.number) // throws InvalidNumberError before anything is saved
   const due = parseDateInput(input.due) // throws InvalidDateError before anything is saved
   const prefix = `SP/${new Date().getFullYear().toString().slice(-2)}/${input.type.slice(0, 3).toUpperCase()}/`
   const received = new Date().toISOString().slice(0, 10)
-  const row = { id: newId("app"), reference: prefix + number, applicant: input.applicant.trim(), email: input.email || "", phone: input.phone || "", type: input.type, stand: input.stand.trim(), stage: "Application received", officer: input.officer, received, due, status: "In progress", description: input.description || "" }
+  const row = { id: newId("app"), reference: prefix + number, applicant: (input.applicant ?? "").trim(), email: input.email || "", phone: input.phone || "", type: input.type, stand: input.stand.trim(), stage: "Application received", officer: input.officer, received, due, status: "In progress", description: input.description || "", allocation_status: input.allocation ?? "Assigned", registered_by: input.registeredBy ?? null }
   const { error } = await db().from("applications").insert(row)
   if (error) {
     if (error.code === "23505") throw new DuplicateReferenceError() // the reference column is UNIQUE, so the database decides
@@ -160,8 +162,7 @@ export async function listConsultations(forUser?: { role: string; name: string }
 }
 
 // Management sees everyone's activity. Everyone else only gets the entries they performed themselves.
-// This is enforced here (server side), so calling /api/activity directly can't get around it.
-// Entries store the person's name, so the match is on name.
+// Enforced here (server side), so calling /api/activity directly can't get around it. Matched on name.
 export async function listActivities(limit = 500, forUser?: { role: string; name: string }): Promise<Activity[]> {
   let query = db().from("activities").select("id,user_name,action,application,created_at").order("created_at", { ascending: false }).limit(limit)
   if (forUser && forUser.role !== "Management") query = query.eq("user_name", forUser.name)

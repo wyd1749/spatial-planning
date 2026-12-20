@@ -83,14 +83,14 @@ function view(user: User, c: Ctx) {
     deadlines: { due: c.ex.due, acknowledgeBy: c.ex.acknowledge_by, advertisedFrom: c.ex.advertised_from, advertisedUntil: c.ex.advertised_until },
     flags: { requiresAdvertising: c.ex.requires_advertising !== false, acknowledgedAt: c.ex.acknowledged_at, directorReportAt: c.ex.director_report_at, permitPreparedAt: c.ex.permit_prepared_at, permitIssuedAt: c.ex.permit_issued_at },
     circulation: c.circ.map(x => ({ id: x.id, body: x.body, kind: x.kind, status: x.status, note: x.note, updatedBy: x.updated_by, updatedAt: x.updated_at })),
-    history: c.hist.map(h => ({ id: h.id, from: h.from_stage, to: h.to_stage, by: h.moved_by, note: h.note, at: h.created_at })),
+    history: c.hist.map(h => ({ id: h.id, from: h.from_stage, to: h.to_stage, by: h.by_name, note: h.note, at: h.created_at })),
   }
 }
 
 async function moveTo(user: User, c: Ctx, to: string, patch: Record<string, unknown>, action: string, note?: string) {
   const { error } = await db().from("applications").update({ stage: to, ...patch }).eq("id", c.app.id)
   if (error) throw error
-  const h = await db().from("application_stage_history").insert({ id: `hist-${randomUUID()}`, application_id: c.app.id, from_stage: normStage(c.app.stage), to_stage: to, moved_by: user.name, note: note ?? null })
+  const h = await db().from("application_stage_history").insert({ id: `hist-${randomUUID()}`, application_id: c.app.id, from_stage: normStage(c.app.stage), to_stage: to, by_name: user.name, note: note ?? "" })
   if (h.error) console.error("stage history failed:", h.error.message)
   await logActivity(user.name, action, c.app.reference)
 }
@@ -102,6 +102,7 @@ async function patchApp(c: Ctx, patch: Record<string, unknown>) {
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const user = await currentUser()
   if (!user) return fail("Unauthorized", 401)
+  if (user.role === "Administrator") return fail("Administrators register and assign applications; they can’t open the workflow.", 403)
   const c = await load((await ctx.params).id)
   if (!c) return fail("Application not found", 404)
   if (user.role === "Planning officer" && !canAccess(user, c.app)) return fail("Forbidden", 403)
@@ -111,7 +112,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const user = await currentUser()
   if (!user) return fail("Unauthorized", 401)
-  if (user.role === "Senior officer") return fail("Senior officers manage accounts and can’t move applications.", 403)
+  if (user.role === "Senior officer" || user.role === "Administrator") return fail("Your role can’t move applications.", 403)
   const id = (await ctx.params).id
   const first = await load(id)
   if (!first) return fail("Application not found", 404)
