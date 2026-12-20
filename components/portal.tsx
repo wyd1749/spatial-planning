@@ -7,7 +7,7 @@ import { useLiveStatus, useLiveTick } from "@/lib/live"
 import { FINAL_STATUSES, MGMT_STAGES, WORKFLOW, normStage } from "@/lib/workflow"
 import {
   Activity, ArrowRight, Ban, Bell, CalendarDays, ChartColumn, ChevronDown, CircleAlert, CircleCheck, CircleHelp, CircleX,
-  ClipboardList, Clock3, FileCheck2, FilePlus2, FileText, Files, Hourglass, LayoutDashboard, Lock, LogOut, Menu, Search, ShieldCheck, Users, X,
+  ClipboardList, Clock3, FileCheck2, FilePlus2, FileText, Files, Hourglass, LayoutDashboard, Lock, LogOut, Menu, Search, ShieldCheck, UserCheck, Users, X,
   type LucideIcon,
 } from "lucide-react"
 
@@ -109,12 +109,13 @@ function StatCards({ items }: { items: StatItem[] }) {
 }
 
 /* ---------- navigation per role ---------- */
-type NavItem = { label: string; href: string; icon: LucideIcon; count?: "apps" | "review" }
+type NavItem = { label: string; href: string; icon: LucideIcon; count?: "apps" | "review" | "assign" }
 const NAV: Record<Role, { main: NavItem[]; dept: NavItem[] }> = {
   Management: {
     main: [
       { label: "Dashboard", href: "/management-dashboard", icon: LayoutDashboard },
       { label: "Applications", href: "/applications", icon: ClipboardList, count: "apps" },
+      { label: "Assignments", href: "/workspace/assignments", icon: UserCheck, count: "assign" },
       { label: "Management review", href: "/workspace/management-review", icon: FileCheck2, count: "review" },
       { label: "Reports & Analytics", href: "/workspace/reports", icon: Activity },
       { label: "Team & Workload", href: "/workspace/team", icon: Users },
@@ -133,6 +134,7 @@ const NAV: Record<Role, { main: NavItem[]; dept: NavItem[] }> = {
   Administrator: {
     main: [
       { label: "Dashboard", href: "/administrator-dashboard", icon: LayoutDashboard },
+      { label: "Assignments", href: "/workspace/assignments", icon: UserCheck, count: "assign" },
       { label: "Activity log", href: "/workspace/activity", icon: Activity },
     ],
     dept: [],
@@ -189,7 +191,7 @@ export function PortalShell({ role, name, eyebrow, title, subtitle, actions, sta
   const [open, setOpen] = useState(false)
   const [menu, setMenu] = useState(false)
   const [today, setToday] = useState("")
-  const [counts, setCounts] = useState({ apps: 0, review: 0, attention: 0 })
+  const [counts, setCounts] = useState({ apps: 0, review: 0, attention: 0, assign: 0 })
   const tick = useLiveTick()
   const live = useLiveStatus()
   const [online, setOnline] = useState<{ id: string; name: string; role: string }[]>([])
@@ -203,9 +205,11 @@ export function PortalShell({ role, name, eyebrow, title, subtitle, actions, sta
     fetch("/api/applications").then(r => r.ok ? r.json() : Promise.reject()).then(d => {
       const a: AppRec[] = d.applications || []
       const open = a.filter(x => !FINAL_STATUSES.includes(x.status)) // decided applications no longer count
-      setCounts({ apps: open.length, review: open.filter(x => MGMT_STAGES.includes(normStage(x.stage))).length, attention: a.filter(x => x.status === "Review" || x.status === "Overdue").length })
+      setCounts({ apps: open.length, review: open.filter(x => MGMT_STAGES.includes(normStage(x.stage))).length, attention: a.filter(x => x.status === "Review" || x.status === "Overdue").length,
+        // Assignments badge: Director = applications waiting for an officer choice; Administrator = choices waiting to be assigned
+        assign: role === "Management" ? a.filter(x => x.allocationStatus === "Unallocated").length : role === "Administrator" ? a.filter(x => x.allocationStatus === "Officer selected").length : 0 })
     }).catch(() => {})
-  }, [pathname, tick])
+  }, [pathname, tick, role])
   useEffect(() => { setOpen(false); setMenu(false); setWho(false) }, [pathname])
   // heartbeat + who's online
   useEffect(() => {
@@ -235,7 +239,7 @@ export function PortalShell({ role, name, eyebrow, title, subtitle, actions, sta
   }, [pathname, tick, name])
 
   const link = (i: NavItem) => {
-    const n = i.count === "apps" ? counts.apps : i.count === "review" ? counts.review : 0
+    const n = i.count === "apps" ? counts.apps : i.count === "review" ? counts.review : i.count === "assign" ? counts.assign : 0
     return <Link key={i.href + i.label} href={i.href} className={i === current ? "on" : ""} aria-current={i === current ? "page" : undefined}><i.icon size={20} /><span>{i.label}</span>{n > 0 && <span className="pt-badge">{n}</span>}</Link>
   }
 

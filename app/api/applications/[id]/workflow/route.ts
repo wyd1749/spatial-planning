@@ -18,7 +18,7 @@ type User = { id: string; role: string; name: string }
 async function load(idOrRef: string) {
   const app = await getApplication(idOrRef)
   if (!app) return null
-  const ex = await db().from("applications").select("due,acknowledge_by,acknowledged_at,director_report_at,advertised_from,advertised_until,requires_advertising,permit_prepared_at,permit_issued_at").eq("id", app.id).single()
+  const ex = await db().from("applications").select("due,acknowledge_by,acknowledged_at,director_report_at,advertised_from,advertised_until,requires_advertising,allocation_status,permit_prepared_at,permit_issued_at").eq("id", app.id).single()
   if (ex.error) throw ex.error
   const circ = await db().from("application_circulation").select("*").eq("application_id", app.id).order("created_at", { ascending: true })
   if (circ.error) throw circ.error
@@ -39,11 +39,14 @@ function evaluate(user: User, c: Ctx) {
   const actor = mgmtStage ? mgmt : staff
   const pending = c.circ.filter(x => x.status === "Pending").length
   const next = idx >= 0 && idx < ORDER.length - 1 ? ORDER[idx + 1] : null
+  // An application that has not been given to an officer yet (new, waiting for the Director or the Administrator) can't be worked on.
+  const unassigned = c.ex.allocation_status !== "Assigned" && (!c.app.officer || c.app.officer === "Unassigned")
   const needsAdv = c.ex.requires_advertising !== false // decided at Acknowledgement; Yes unless the officer chose No
   const advRunning = needsAdv && !skipWait && !!c.ex.advertised_until && c.ex.advertised_until > today()
 
   let blocker = ""
   if (closed) blocker = c.app.status === "Cancelled" ? "This application is cancelled. Reopen it first." : "This application is closed."
+  else if (unassigned) blocker = "This application is waiting to be assigned to an officer."
   else if (!actor) blocker = mgmtStage ? "Only Management can move this stage." : "You can’t move this application."
   else if (stage === "Council resolution") blocker = "Record the Council’s decision below."
   else if (stage === "Permit issuance") blocker = "Prepare and approve the permit below."
@@ -58,7 +61,7 @@ function evaluate(user: User, c: Ctx) {
     ].filter(Boolean).join(" ")
   }
 
-  const open = !closed
+  const open = !closed && !unassigned
   return {
     stage, next, blocker,
     canAdvance: !blocker,

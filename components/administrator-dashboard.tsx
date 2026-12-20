@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { CircleCheck, Clock3, FilePlus2, FolderOpen, Hourglass, Save, Search } from "lucide-react"
 import { useLiveTick } from "@/lib/live"
 import { CardHead, PortalShell, firstName, useGreeting, type StatItem } from "@/components/portal"
+import { AssignList } from "@/components/assign-list"
 
 const TYPES = ["Subdivision", "Special consent", "Consolidation", "New development", "Other"]
 // Same prefix the server builds: SP/<year>/<first 3 letters of the type>/ - then REG- and the number typed here.
@@ -78,6 +79,8 @@ export default function AdministratorDashboard({ name }: { name: string }) {
           <div className="full"><button type="submit" className="pt-btn pri" disabled={busy}><Save size={18} />Register application</button></div>
         </div>
       </form>
+
+      <AssignList onNotice={setMsg} />
 
       <section className="pt-card">
         <CardHead icon={FolderOpen} title="Registered applications" count={`${rows.length} records`} sub="Newest first. Assigned applications are now with their officers." />
