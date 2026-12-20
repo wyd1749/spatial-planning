@@ -11,6 +11,8 @@ type Pending = { id: string; reference: string; type: string; stand: string; reg
 type AppLoad = { id: string; reference: string; type: string; stand: string; stage: string; status: string; due: string; overdue: boolean; reassigningTo: string | null; sentBack: string | null }
 type OfficerLoad = { id: string; name: string; open: number; overdue: number; apps: AppLoad[] }
 
+// Button groups in table cells: keep each button on one line at its full width (the .pt-ra class is for small icon buttons and squeezes text buttons).
+const ACT: React.CSSProperties = { display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, flexWrap: "nowrap" }
 const when = (v?: string | null) => (v ? new Date(v).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "")
 
 export default function AssignmentsClient({ role, name }: { role: string; name: string }) {
@@ -85,7 +87,7 @@ export default function AssignmentsClient({ role, name }: { role: string; name: 
                   <tr key={a.id}>
                     <td><strong>{a.reference}</strong>{a.sentBack && <span className="pt-t2" style={{ color: "#b02a1e" }}><CircleAlert size={13} style={{ verticalAlign: "-2px" }} /> Sent back: {a.sentBack}</span>}</td>
                     <td>{a.type}</td><td>{a.stand}</td><td>{a.registeredBy ?? "—"}<span className="pt-t2">{when(a.received)}</span></td>
-                    <td><div className="pt-ra" style={{ gap: 8 }}>
+                    <td><div style={ACT}>
                       <select className="pt-in" style={{ minHeight: 38, width: 230 }} aria-label={`Officer for ${a.reference}`} value={pick[a.id] ?? ""} onChange={e => setPick(p => ({ ...p, [a.id]: e.target.value }))}>
                         <option value="">Select an officer…</option>
                         {officers.map(o => <option key={o.id} value={o.id}>{label(o)}</option>)}
@@ -111,7 +113,7 @@ export default function AssignmentsClient({ role, name }: { role: string; name: 
                     <td><strong>{a.reference}</strong>{a.currentOfficer && <span className="pt-pill amber" style={{ marginLeft: 8 }}>Reassignment</span>}</td>
                     <td>{a.type}</td><td>{a.stand}</td>
                     <td>{a.selectedOfficer ?? <span className="pt-pill red">Not available</span>}<span className="pt-t2">{a.currentOfficer ? `Moving from ${a.currentOfficer}` : ""}{a.selectedAt ? `${a.currentOfficer ? " · " : ""}${when(a.selectedAt)}` : ""}</span></td>
-                    <td><div className="pt-ra" style={{ gap: 8 }}>
+                    <td><div style={ACT}>
                       <select className="pt-in" style={{ minHeight: 38, width: 210 }} aria-label={`Officer for ${a.reference}`} value={pick[a.id] ?? ""} onChange={e => setPick(p => ({ ...p, [a.id]: e.target.value }))}>
                         <option value="">Pick another officer…</option>
                         {officers.filter(o => o.id !== a.selectedOfficerId && o.name !== a.currentOfficer).map(o => <option key={o.id} value={o.id}>{label(o)}</option>)}
@@ -146,7 +148,7 @@ export default function AssignmentsClient({ role, name }: { role: string; name: 
                           <td>{a.type}</td>
                           <td><span className="pt-pill blue">{a.stage}</span></td>
                           <td>{a.due || "—"}{a.overdue && <span className="pt-pill red" style={{ marginLeft: 8 }}>Overdue</span>}</td>
-                          <td><div className="pt-ra">{a.reassigningTo
+                          <td><div style={ACT}>{a.reassigningTo
                             ? <span className="pt-pill amber">Moving to {a.reassigningTo}</span>
                             : <button className="pt-btn sm" disabled={busy} onClick={() => { setMoveFor({ app: a, from: o.name }); setMoveTo(""); setMoveReason("") }}><Repeat size={15} />Reassign</button>}</div></td>
                         </tr>

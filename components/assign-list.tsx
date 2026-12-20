@@ -10,6 +10,8 @@ export type Chosen = {
   selectedOfficerId: string; selectedOfficer: string | null; selectedBy: string | null; selectedAt: string | null
   currentOfficer: string | null; reassignReason: string | null
 }
+// Button groups in table cells: keep each button on one line at its full width (the .pt-ra class is for small icon buttons and squeezes text buttons).
+const ACT: React.CSSProperties = { display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, flexWrap: "nowrap" }
 const when = (v?: string | null) => (v ? new Date(v).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "")
 
 /** Administrator: the Director's choices waiting to be assigned. New applications and reassignments both appear here. */
@@ -51,7 +53,7 @@ export function AssignList({ onNotice }: { onNotice?: (m: string) => void }) {
                 <td>{a.type}</td><td>{a.stand}</td>
                 <td>{a.selectedOfficer ?? <span className="pt-pill red">Not available</span>}
                   <span className="pt-t2">{a.currentOfficer ? `Moving from ${a.currentOfficer}${a.reassignReason ? ` · ${a.reassignReason}` : ""}` : `Chosen by ${a.selectedBy ?? "the Director"}`}{a.selectedAt ? ` · ${when(a.selectedAt)}` : ""}</span></td>
-                <td><div className="pt-ra" style={{ gap: 8 }}>
+                <td><div style={ACT}>
                   <button className="pt-btn pri sm" disabled={busy || !a.selectedOfficer} onClick={() => confirm(`Assign ${a.reference} to ${a.selectedOfficer}? It will appear on their dashboard${a.currentOfficer ? ` and leave ${a.currentOfficer}’s` : ""}.`) && send({ action: "assign", applicationId: a.id }, `${a.reference} assigned to ${a.selectedOfficer}.`)}><Check size={16} />Assign</button>
                   <button className="pt-btn sm" disabled={busy} onClick={() => { setBackFor(a); setReason("") }}>Send back</button>
                 </div></td>
