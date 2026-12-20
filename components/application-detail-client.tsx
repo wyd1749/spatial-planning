@@ -1,10 +1,10 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom"
 import Link from "next/link"
 import QRCode from "qrcode"
-import { ArrowLeft, Ban, Check, CircleAlert, ClipboardList, Eye, GitBranch, MessageSquareText, NotebookPen, Plus, Printer, RotateCcw, Save, Trash2, Users } from "lucide-react"
+import { ArrowLeft, Ban, Check, CircleAlert, ClipboardList, Eye, GitBranch, MessageSquareText, NotebookPen, Pencil, Plus, Printer, RotateCcw, Save, Trash2, UserCheck, Users } from "lucide-react"
 import { useLiveTick } from "@/lib/live"
 import { CIRCULATION_STATUSES, CIRC_ADVERT, MGMT_STAGES, WORKFLOW, normStage } from "@/lib/workflow"
 import { CardHead, PortalShell, StatusPill, effectiveStatus, type Role } from "@/components/portal"
@@ -12,6 +12,8 @@ import { CardHead, PortalShell, StatusPill, effectiveStatus, type Role } from "@
 // The department logo, a lighter copy of the login logo, served from public/permit-watermark.png.
 const PERMIT_LOGO = "/permit-watermark.png"
 const fmt = (v?: string | null) => (v ? new Date(v).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—")
+// The ID number is edited without the dashes and spaces the system added when it was saved.
+const formFrom = (d: any) => ({ applicant: d?.applicant || "", idNumber: String(d?.idNumber || "").replace(/[^A-Za-z0-9]/g, ""), email: d?.email || "", phone: d?.phone || "", notes: d?.notes || "" })
 const fmtTime = (v?: string | null) => (v ? new Date(v).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "")
 
 export default function Detail({ id, role, name }: { id: string; role: string; name: string }) {
@@ -28,12 +30,18 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
   const [busy, setBusy] = useState(false)
   const [qr, setQr] = useState("")
   const [preview, setPreview] = useState(false)
+  const [details, setDetails] = useState<any>(null)
+  const [dForm, setDForm] = useState(formFrom(null))
+  const [editDetails, setEditDetails] = useState(false)
+  const editingDetails = useRef(false)
   const editingOfficer = useRef(false)
   const tick = useLiveTick()
 
   const load = () => {
     fetch(`/api/applications/${id}`).then(r => r.json()).then(d => { if (d.application) { setApp(d.application); if (!editingOfficer.current) setOfficer(d.application.officer) } else setMissing(true) }).catch(() => setMissing(true))
     fetch(`/api/applications/${id}/workflow`).then(r => r.ok ? r.json() : null).then(d => { if (d) setWf(d) }).catch(() => {})
+    // Applicant details: only the assigned officer and Management get these (others receive a 403 and see no card).
+    fetch(`/api/applications/${id}/details`).then(r => r.ok ? r.json() : null).then(d => { if (d?.details) { setDetails({ ...d.details, canEdit: d.canEdit }); if (!editingDetails.current) setDForm(formFrom(d.details)) } }).catch(() => {})
   }
   useEffect(() => { load() }, [id, tick])
   useEffect(() => {
@@ -55,6 +63,19 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
       if (!r.ok) { setNotice(d.error || "That didn’t work."); return }
       setWf(d); setNotice(""); if (action === "return") setReason(""); if (action === "circulation_add") setNewBody("")
       load()
+    } finally { setBusy(false) }
+  }
+  const setField = (key: string, value: string) => { editingDetails.current = true; setDForm(f => ({ ...f, [key]: value })) }
+  async function saveDetails(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      const r = await fetch(`/api/applications/${id}/details`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dForm) })
+      const d = await r.json()
+      if (!r.ok) { setNotice(d.error || "Could not save the details."); return }
+      editingDetails.current = false; setEditDetails(false)
+      setDetails({ ...d.details, canEdit: d.canEdit }); setDForm(formFrom(d.details))
+      setNotice("Applicant details saved."); load()
     } finally { setBusy(false) }
   }
   async function cancelAction(action: "cancel" | "reopen") {
@@ -103,6 +124,36 @@ export default function Detail({ id, role, name }: { id: string; role: string; n
             <div><small>Due</small><strong>{app.due || "Not set"}</strong></div>
           </div>
         </section>
+
+        {details && (
+          <section className="pt-card">
+            <CardHead icon={UserCheck} title={details.completed ? "Applicant details" : "Complete application details"}
+              sub={details.completed ? (details.completedAt ? `Completed by ${details.completedBy} on ${fmt(details.completedAt)}` : "Entered when the application was registered") : "This application was registered with the applicant’s details missing. Fill them in to continue the workflow."}
+              right={details.canEdit && details.completed && !editDetails ? <button className="pt-btn sm" onClick={() => { editingDetails.current = true; setEditDetails(true) }}><Pencil size={16} />Edit</button> : undefined} />
+            {details.canEdit && (!details.completed || editDetails) ? (
+              <form className="pt-form" onSubmit={saveDetails}>
+                <label className="pt-field">Applicant full name<input className="pt-in" required minLength={2} maxLength={120} autoComplete="off" value={dForm.applicant} onChange={e => setField("applicant", e.target.value)} placeholder="e.g. Tendai Moyo" /></label>
+                <label className="pt-field">ID number (optional)<input className="pt-in" maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} value={dForm.idNumber} onChange={e => setField("idNumber", e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase())} placeholder="e.g. 63123456A42" /><span className="pt-t2">Letters and digits only. The dashes and spaces are added for you when you save.</span></label>
+                <label className="pt-field">Email (optional)<input className="pt-in" type="email" autoComplete="off" value={dForm.email} onChange={e => setField("email", e.target.value)} placeholder="name@example.com" /></label>
+                <label className="pt-field">Phone (optional)<input className="pt-in" type="tel" autoComplete="off" value={dForm.phone} onChange={e => setField("phone", e.target.value)} placeholder="+263 77 123 4567" /></label>
+                <label className="pt-field">Notes (optional)<textarea className="pt-in" rows={3} maxLength={2000} value={dForm.notes} onChange={e => setField("notes", e.target.value)} placeholder="Anything the department should know about this application" /></label>
+                <div className="pt-acts">
+                  <button className="pt-btn pri" type="submit" disabled={busy || dForm.applicant.trim().length < 2}><Save size={17} />{details.completed ? "Save changes" : "Save details and continue"}</button>
+                  {details.completed && <button className="pt-btn" type="button" onClick={() => { editingDetails.current = false; setEditDetails(false); setDForm(formFrom(details)) }}>Cancel</button>}
+                </div>
+              </form>
+            ) : details.completed ? (
+              <div className="pt-kv">
+                <div><small>Applicant</small><strong>{details.applicant}</strong></div>
+                <div><small>ID number</small><strong>{details.idNumber || "—"}</strong></div>
+                <div><small>Email</small><strong>{details.email || "—"}</strong></div>
+                <div><small>Phone</small><strong>{details.phone || "—"}</strong></div>
+              </div>
+            ) : (
+              <div className="pt-note info"><CircleAlert size={17} /><span>Waiting for {app.officer} to complete the applicant details.</span></div>
+            )}
+          </section>
+        )}
 
         <section className="pt-card">
           <CardHead icon={GitBranch} title="Workflow" sub={owner ? `Current stage: ${stage} · handled by ${owner}` : "Application stages from receipt to permit"} />

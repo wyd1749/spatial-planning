@@ -48,6 +48,7 @@ function evaluate(user: User, c: Ctx) {
   if (closed) blocker = c.app.status === "Cancelled" ? "This application is cancelled. Reopen it first." : "This application is closed."
   else if (unassigned) blocker = "This application is waiting to be assigned to an officer."
   else if (!actor) blocker = mgmtStage ? "Only Management can move this stage." : "You can’t move this application."
+  else if (c.app.detailsIncomplete) blocker = "Complete the applicant details first." // the receiving officer fills these in before the workflow can move
   else if (stage === "Council resolution") blocker = "Record the Council’s decision below."
   else if (stage === "Permit issuance") blocker = "Prepare and approve the permit below."
   else if (!next) blocker = "This is the final stage."
@@ -84,7 +85,7 @@ function view(user: User, c: Ctx) {
   return {
     stage: e.stage, status: c.app.status, next: e.next, blocker: e.blocker, can: e.can,
     deadlines: { due: c.ex.due, acknowledgeBy: c.ex.acknowledge_by, advertisedFrom: c.ex.advertised_from, advertisedUntil: c.ex.advertised_until },
-    flags: { requiresAdvertising: c.ex.requires_advertising !== false, acknowledgedAt: c.ex.acknowledged_at, directorReportAt: c.ex.director_report_at, permitPreparedAt: c.ex.permit_prepared_at, permitIssuedAt: c.ex.permit_issued_at },
+    flags: { detailsIncomplete: c.app.detailsIncomplete, requiresAdvertising: c.ex.requires_advertising !== false, acknowledgedAt: c.ex.acknowledged_at, directorReportAt: c.ex.director_report_at, permitPreparedAt: c.ex.permit_prepared_at, permitIssuedAt: c.ex.permit_issued_at },
     circulation: c.circ.map(x => ({ id: x.id, body: x.body, kind: x.kind, status: x.status, note: x.note, updatedBy: x.updated_by, updatedAt: x.updated_at })),
     history: c.hist.map(h => ({ id: h.id, from: h.from_stage, to: h.to_stage, by: h.by_name, note: h.note, at: h.created_at })),
   }
