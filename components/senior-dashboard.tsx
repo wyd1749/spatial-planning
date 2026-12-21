@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import { ArrowRight, ChevronDown, Download, FileSpreadsheet, FilePlus2, Mail, KeyRound, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, ShieldOff, SlidersHorizontal, Trash2, Users, X } from "lucide-react"
 import { useLiveTick } from "@/lib/live"
 import ReportPreview, { tally, withColors, type RPCell } from "@/components/report-preview"
+import { Pager, usePaged } from "@/components/pagination"
 import { CardHead, PortalShell, firstName, initials, useGreeting, type StatItem } from "@/components/portal"
 
 type StaffRole = "Senior officer" | "Management" | "Planning officer" | "Administrator"
@@ -70,6 +71,7 @@ export default function SeniorDashboard({ seniorName }: { seniorName: string }) 
 
   const requestOf = (id: number | string) => requests.find(r => String(r.targetId) === String(id))
   const filtered = useMemo(() => staff.filter(m => `${m.name} ${m.email} ${m.role}`.toLowerCase().includes(query.toLowerCase()) && (roleFilter === "all" || m.role === roleFilter)), [staff, query, roleFilter])
+  const paged = usePaged(filtered, `${query}|${roleFilter}`) // 8 users per page
 
   const sheet = (() => {
     const columns = ["Name", "Email", "Role", "Status"]
@@ -204,12 +206,12 @@ export default function SeniorDashboard({ seniorName }: { seniorName: string }) 
             <table className="pt-table" style={{ minWidth: 620 }}>
               <thead><tr><th>User</th><th>Role</th><th>Account status</th><th style={{ textAlign: "right", paddingRight: 18 }}>Actions</th></tr></thead>
               <tbody>
-                {filtered.map((m, i) => {
+                {paged.rows.map((m, i) => {
                   const req = requestOf(m.id)
                   const isSelf = m.name === seniorName
                   return (
                   <tr key={m.id}>
-                    <td><div className="pt-ucell"><span className="pt-avatar" style={{ background: AVATARS[i % 4] }}>{initials(m.name)}</span><span><strong>{m.name}</strong><span className="pt-t2">{m.email}</span></span></div></td>
+                    <td><div className="pt-ucell"><span className="pt-avatar" style={{ background: AVATARS[(paged.from - 1 + i) % 4] }}>{initials(m.name)}</span><span><strong>{m.name}</strong><span className="pt-t2">{m.email}</span></span></div></td>
                     <td><label className="sr-only" htmlFor={`role-${m.id}`}>Role for {m.name}</label><select id={`role-${m.id}`} className="pt-in" style={{ minHeight: 38, width: 170 }} value={m.role} onChange={e => changeRole(m.id, e.target.value as StaffRole)}><option>Senior officer</option><option>Management</option><option>Planning officer</option><option>Administrator</option></select></td>
                     <td><div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
                       <span className={`pt-pill ${m.status === "Active" ? "green" : "amber"}`} style={m.status === "Locked" ? { background: "#fee2e2", color: "#b91c1c" } : undefined}>{m.status}</span>
@@ -237,7 +239,7 @@ export default function SeniorDashboard({ seniorName }: { seniorName: string }) 
               </tbody>
             </table>
           </div>
-          <div className="pt-foot"><span>Showing {filtered.length} of {staff.length} users</span></div>
+          <Pager paged={paged} noun="users" />
         </section>
 
         <section className="pt-card" id="new-staff-form">
