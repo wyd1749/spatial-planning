@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { createSessionToken, findUserById, setSession } from "@/lib/auth"
 import { checkCode, clearPending, LOCK_MINUTES, readPending } from "@/lib/twofa"
 import { logActivity } from "@/lib/store"
+import { roleHome } from "@/lib/role-home"
 
 // Step 2 of sign-in. Only reachable after the password step set the short-lived "pending" cookie.
 export async function POST(req: Request) {
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
     await clearPending()
     await setSession(createSessionToken({ id: user.id, name: user.name, email: user.email, role: user.role }))
     if (result.usedRecovery) await logActivity(user.name, "signed in using a recovery code", user.email).catch(() => {})
-    const redirectTo = user.role === "Senior officer" ? "/senior-dashboard" : user.role === "Management" ? "/management-dashboard" : "/planning-dashboard"
+    const redirectTo = roleHome(user.role) // same helper the password step uses, so every role (including Administrator) lands on its own dashboard
     return NextResponse.json({ redirectTo })
   } catch { return NextResponse.json({ error: "Unable to verify the code." }, { status: 500 }) }
 }

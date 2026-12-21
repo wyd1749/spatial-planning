@@ -7,7 +7,7 @@ import { useLiveStatus, useLiveTick } from "@/lib/live"
 import { FINAL_STATUSES, MGMT_STAGES, WORKFLOW, normStage } from "@/lib/workflow"
 import {
   Activity, ArrowRight, Ban, Bell, CalendarDays, ChartColumn, ChevronDown, CircleAlert, CircleCheck, CircleHelp, CircleX,
-  ClipboardList, Clock3, FileCheck2, FilePlus2, FileText, Files, Hourglass, LayoutDashboard, Lock, LogOut, Menu, Search, ShieldCheck, UserCheck, Users, X,
+  ClipboardList, Clock3, FileCheck2, FileText, Files, Hourglass, LayoutDashboard, Lock, LogOut, Menu, Search, ShieldCheck, UserCheck, Users, X,
   type LucideIcon,
 } from "lucide-react"
 
@@ -127,7 +127,6 @@ const NAV: Record<Role, { main: NavItem[]; dept: NavItem[] }> = {
       { label: "Dashboard", href: "/planning-dashboard", icon: LayoutDashboard },
       { label: "My applications", href: "/applications", icon: ClipboardList, count: "apps" },
       { label: "Consultations", href: "/workspace/consultations", icon: Files },
-      { label: "Register application", href: "/applications/new", icon: FilePlus2 },
     ],
     dept: [],
   },

@@ -78,7 +78,7 @@ export default function PlanningDashboard({ role, name }: { role: Role; name: st
       eyebrow="DEPARTMENT OVERVIEW"
       title={`${greeting}, ${firstName(name)}.`}
       subtitle={isManager ? "Here’s what’s happening today in Spatial Planning." : "Your applications, consultations and deadlines at a glance."}
-      actions={<>{isManager && <button className="pt-btn" onClick={() => setPermits(true)}><ShieldCheck size={18} />Permit preview</button>}<button className="pt-btn" disabled={apps.length === 0} onClick={() => setPreview(true)}><FileSpreadsheet size={18} />Preview</button><button className="pt-btn" onClick={exportCSV}><Download size={18} />Export report</button><button className="pt-btn pri" onClick={() => router.push("/applications/new")}><FilePlus2 size={18} />New application</button></>}
+      actions={<>{isManager && <button className="pt-btn" onClick={() => setPermits(true)}><ShieldCheck size={18} />Permit preview</button>}<button className="pt-btn" disabled={apps.length === 0} onClick={() => setPreview(true)}><FileSpreadsheet size={18} />Preview</button><button className="pt-btn" onClick={exportCSV}><Download size={18} />Export report</button>{isManager && <button className="pt-btn pri" onClick={() => router.push("/applications/new")}><FilePlus2 size={18} />New application</button>}</>}
       stats={appStatItems(apps, "dash", key => router.push(`/applications?status=${encodeURIComponent(key)}`))}
     >
       {isManager && delReqs.length > 0 && (
