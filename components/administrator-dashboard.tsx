@@ -5,6 +5,7 @@ import { CircleCheck, Clock3, FilePlus2, FolderOpen, Hourglass, Save, Search } f
 import { useLiveTick } from "@/lib/live"
 import { CardHead, PortalShell, firstName, useGreeting, type StatItem } from "@/components/portal"
 import { AssignList } from "@/components/assign-list"
+import { Pager, usePaged } from "@/components/pagination"
 
 const TYPES = ["Subdivision", "Special consent", "Consolidation", "New development", "Other"]
 // Same prefix the server builds: SP/<year>/<first 3 letters of the type>/ - then REG- and the number typed here.
@@ -46,6 +47,8 @@ export default function AdministratorDashboard({ name }: { name: string }) {
     const s = search.trim().toLowerCase()
     return apps.filter(a => !s || `${a.reference} ${a.type} ${a.stand} ${a.officer}`.toLowerCase().includes(s))
   }, [apps, search])
+
+  const paged = usePaged(rows, search) // 8 per page; a new search goes back to page 1
 
   const count = (s: string) => apps.filter(a => statusOf(a) === s).length
   const stats: StatItem[] = [
@@ -91,7 +94,7 @@ export default function AdministratorDashboard({ name }: { name: string }) {
           <table className="pt-table" style={{ minWidth: 720 }}>
             <thead><tr><th>Reference</th><th>Type</th><th>Property / stand</th><th>Registered</th><th>Status</th><th>Officer</th></tr></thead>
             <tbody>
-              {rows.map(a => (
+              {paged.rows.map(a => (
                 <tr key={a.id}>
                   <td><strong>{a.reference}</strong></td><td>{a.type}</td><td>{a.stand}</td><td>{a.received}</td>
                   <td><span className={`pt-pill ${STATUS_CLASS[statusOf(a)] || "grey"}`}>{statusOf(a)}</span></td>
@@ -102,6 +105,7 @@ export default function AdministratorDashboard({ name }: { name: string }) {
             </tbody>
           </table>
         </div>
+        <Pager paged={paged} noun="applications" />
       </section>
     </PortalShell>
   )

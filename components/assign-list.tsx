@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react"
 import { Check, UserCheck, X } from "lucide-react"
 import { useLiveTick } from "@/lib/live"
 import { CardHead } from "@/components/portal"
+import { Pager, usePaged } from "@/components/pagination"
 
 export type Chosen = {
   id: string; reference: string; type: string; stand: string; registeredBy: string | null; received: string
@@ -22,6 +23,7 @@ export function AssignList({ onNotice }: { onNotice?: (m: string) => void }) {
   const [backFor, setBackFor] = useState<Chosen | null>(null)
   const [reason, setReason] = useState("")
   const say = (m: string) => onNotice?.(m)
+  const paged = usePaged(chosen) // 8 per page; stays put as live updates add or remove rows
 
   const load = () => fetch("/api/assignments").then(r => r.ok ? r.json() : Promise.reject()).then(d => setChosen(d.chosen || [])).catch(() => say("Could not load the assignments."))
   useEffect(() => { load() }, [tick]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -47,7 +49,7 @@ export function AssignList({ onNotice }: { onNotice?: (m: string) => void }) {
         <table className="pt-table" style={{ minWidth: 680 }}>
           <thead><tr><th>Reference</th><th>Type</th><th>Property</th><th>Director’s choice</th><th style={{ textAlign: "right", paddingRight: 18 }}>Actions</th></tr></thead>
           <tbody>
-            {chosen.map(a => (
+            {paged.rows.map(a => (
               <tr key={a.id}>
                 <td><strong>{a.reference}</strong>{a.currentOfficer && <span className="pt-pill amber" style={{ marginLeft: 8 }}>Reassignment</span>}</td>
                 <td>{a.type}</td><td>{a.stand}</td>
@@ -63,6 +65,7 @@ export function AssignList({ onNotice }: { onNotice?: (m: string) => void }) {
           </tbody>
         </table>
       </div>
+      <Pager paged={paged} noun="to assign" />
       {backFor && (
         <div role="dialog" aria-modal="true" aria-label="Send back to the Director" onClick={() => setBackFor(null)} style={{ position: "fixed", inset: 0, zIndex: 100, display: "grid", placeItems: "center", background: "rgba(15,30,60,.45)", padding: 16 }}>
           <form className="pt-card" onClick={e => e.stopPropagation()} onSubmit={sendBack} style={{ width: "min(440px,100%)" }}>
